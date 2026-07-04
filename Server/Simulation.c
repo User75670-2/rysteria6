@@ -147,18 +147,18 @@ uint8_t trice_quetz_fern() {
     return rr_frand() > 0.6 ? rr_mob_id_triceratops : rr_frand() > 0.1 ? rr_mob_id_quetzalcoatlus : rr_mob_id_fern;
 }
 uint8_t meteor_pter_anky() {
-    float seed = rr_frand();
-    return seed > 0.995 
-    ? rr_mob_id_meteor 
-    : seed > 0.705 
-    ? rr_mob_id_ankylosaurus 
-    : seed > 0.405
-    ? rr_mob_id_pteranodon
-    : ALL_MOBS;
+    return rr_frand() > 0.8 ? rr_mob_id_ankylosaurus: rr_frand() > 0.05 ? rr_mob_id_pteranodon : rr_mob_id_meteor;
+}
+uint8_t edmo_pecti_orni_zone(){
+    return rr_frand() > 0.5 ? rr_mob_id_edmontosaurus : rr_frand() > 0.3 ? rr_mob_id_pectinodon : rr_mob_id_ornithomimus;
+}
+uint8_t trex_trice_zone() {
+    return rr_frand() > 0.7 ? rr_mob_id_trex : rr_frand() > 0.5 ? rr_mob_id_triceratops : ALL_MOBS;
 }
 uint8_t dako_spider_pecti_zone() { 
     return rr_frand() > 0.5 ? rr_mob_id_pectinodon : rr_frand() > 0.3 ? rr_mob_id_dakotaraptor : rr_mob_id_spider; 
 }
+
 uint8_t garden_zone()
 {
     if (rr_frand() < 0.85) {
@@ -275,7 +275,8 @@ static struct zone zone_positions[ZONE_POSITION_COUNT] = {
     // {13, 9, 3, 4, meteor_pter_anky},
     // {38, 21,  2,  4, pter_edmo_zone},
     // {26, 19, 2, 3, trice_quetz_fern},
-
+    // {0,  0, 4, 3, edmo_pecti_orni_zone},
+    // {25, 5, 2, 3, trex_trice_zone},
 
     // // {37, 4, 3,  2, trex_anky_zone},
     // {10, 13, 3,  2, edmo_zone},
@@ -305,13 +306,13 @@ static struct zone zone_positions[ZONE_POSITION_COUNT] = {
     {11, 36, 3, 3, hornet_bee_beehive_zone},
     {33, 7, 3, 3, centi_pecti_spider_hornet_zone},
     {37, 19, 3, 4, hornet_spider_meteor_zone},
-    // {17, 6, 3, 3, ant_centi_zone},
-    // {27, 11, 2, 5 , spider_lanternfly_zone},
-    // {25, 0, 3, 4, hornet_pter_zone},
-    // {34, 7, 2, 3, dragonfly_quetz_zone},
-    // {38, 19, 2, 4, hornet_bee_beehive_zone},
-    // {30, 29, 2, 3, lanternfly_centi},
-    // {14, 0, 1, 3, dragonfly_spider},
+    {17, 6, 3, 3, ant_centi_zone},
+    {27, 11, 2, 5 , spider_lanternfly_zone},
+    {25, 0, 3, 4, hornet_pter_zone},
+    {34, 7, 2, 3, dragonfly_quetz_zone},
+    {38, 19, 2, 4, hornet_bee_beehive_zone},
+    {30, 29, 2, 3, lanternfly_centi},
+    {14, 0, 1, 3, dragonfly_spider},
 };
 
 static void set_spawn_zones()
