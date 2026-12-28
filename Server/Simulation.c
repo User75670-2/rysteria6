@@ -199,9 +199,8 @@ uint8_t hornet_pter_zone() {
 uint8_t dragonfly_quetz_zone() {
     return rr_frand() > 0.4 ? rr_mob_id_dragonfly : rr_mob_id_quetzalcoatlus;
 }
-uint8_t hornet_bee_beehive_zone() {
-    float seed = rr_frand();                // ~ 5x chance for beehive
-    return seed > 0.55 ? rr_mob_id_honeybee : seed > 0.01 ? rr_mob_id_hornet : rr_mob_id_beehive;
+uint8_t hornet_bee_zone() {
+    return rr_frand() > 0.5 ? rr_mob_id_hornet : rr_mob_id_honeybee;
 }
 uint8_t lanternfly_centi() {
     return rr_frand() > 0.2 ? rr_mob_id_lanternfly : rr_mob_id_house_centipede;
@@ -244,6 +243,9 @@ uint8_t hornet_spider_meteor_zone() {
     return seed > 0.4 ? rr_mob_id_spider : 
             seed > 0.005 ? rr_mob_id_hornet : rr_mob_id_meteor;
 }
+uint8_t ant_lanternfly_zone() {
+    return rr_frand() > 0.3 ? rr_mob_id_lanternfly : rr_mob_id_ant;
+}
 struct zone
 {
     uint32_t x;
@@ -258,25 +260,25 @@ static struct zone zone_positions[ZONE_POSITION_COUNT] = {
 
     // garden zone
 
-    {0, 0, 40, 40, garden_zone},
+    // {0, 0, 40, 40, garden_zone},
 
 
     // hell creek
 
-    // {2, 36, 2,  2, fern_tree_zone},
-    // {2, 27, 7,  3, pter_meteor_zone},
-    // {15,32, 3,  2, old_trex_anky_zone},
-    // {23, 34, 4,  2, trice_dako_zone},
-    // {25, 23, 3,  2, pter_fern_pecti},
-    // {30, 28,  3,  4, anky_zone},
-    // {1, 17,  3,  2, quetz_pecti_zone},
-    // {5, 12, 4,  3, dako_quetz_zone},
-    // {1, 11, 3, 5, dako_quetz_zone},
-    // {13, 9, 3, 4, meteor_pter_anky},
-    // {38, 21,  2,  4, pter_edmo_zone},
-    // {26, 19, 2, 3, trice_quetz_fern},
-    // {0,  0, 4, 3, edmo_pecti_orni_zone},
-    // {25, 5, 2, 3, trex_trice_zone},
+    {2, 36, 2,  2, fern_tree_zone},
+    {2, 27, 7,  3, pter_meteor_zone},
+    {15,32, 3,  2, old_trex_anky_zone},
+    {23, 34, 4,  2, trice_dako_zone},
+    {25, 23, 3,  2, pter_fern_pecti},
+    {30, 28,  3,  4, anky_zone},
+    {1, 17,  3,  2, quetz_pecti_zone},
+    {5, 12, 4,  3, dako_quetz_zone},
+    {1, 11, 3, 5, dako_quetz_zone},
+    {13, 9, 3, 4, meteor_pter_anky},
+    {38, 21,  2,  4, pter_edmo_zone},
+    {26, 19, 2, 3, trice_quetz_fern},
+    {0,  0, 4, 3, edmo_pecti_orni_zone},
+    {25, 5, 2, 3, trex_trice_zone},
 
     // // {37, 4, 3,  2, trex_anky_zone},
     // {10, 13, 3,  2, edmo_zone},
@@ -295,24 +297,25 @@ static struct zone zone_positions[ZONE_POSITION_COUNT] = {
 
     //     // garden
 
-    {14, 21, 2, 2, tree_meteor_zone},
-    {20, 17, 3, 3, hornet_tree_zone},
-    {15, 30, 5, 2, spider_zone},
-    {5, 21, 3, 3, hornet_trice_meteor_zone},
-    {0, 19, 3, 3, hornet_trice_meteor_zone},
-    {22, 24, 2, 2, ant_bee_zone},
-    {30, 22, 2, 3, pecti_zone},
-    {24, 35, 4, 3, spider_fern_ant_zone},
-    {11, 36, 3, 3, hornet_bee_beehive_zone},
-    {33, 7, 3, 3, centi_pecti_spider_hornet_zone},
-    {37, 19, 3, 4, hornet_spider_meteor_zone},
-    {17, 6, 3, 3, ant_centi_zone},
-    {27, 11, 2, 5 , spider_lanternfly_zone},
-    {25, 0, 3, 4, hornet_pter_zone},
-    {34, 7, 2, 3, dragonfly_quetz_zone},
-    {38, 19, 2, 4, hornet_bee_beehive_zone},
-    {30, 29, 2, 3, lanternfly_centi},
-    {14, 0, 1, 3, dragonfly_spider},
+    // {14, 21, 2, 2, tree_meteor_zone},
+    // {20, 17, 3, 3, hornet_tree_zone},
+    // {15, 30, 5, 2, spider_zone},
+    // {5, 21, 3, 3, hornet_trice_meteor_zone},
+    // {0, 19, 3, 3, hornet_trice_meteor_zone},
+    // {22, 24, 2, 2, ant_bee_zone},
+    // {30, 22, 2, 3, pecti_zone},
+    // {24, 35, 4, 3, spider_fern_ant_zone},
+    // {11, 36, 3, 3, hornet_bee_zone},
+    // {33, 7, 3, 3, centi_pecti_spider_hornet_zone},
+    // {37, 19, 3, 4, hornet_spider_meteor_zone},
+    // {17, 6, 3, 3, ant_centi_zone},
+    // {27, 11, 2, 5 , spider_lanternfly_zone},
+    // {25, 0, 3, 4, hornet_pter_zone},
+    // {34, 7, 2, 3, dragonfly_quetz_zone},
+    // {38, 19, 2, 4, hornet_bee_zone},
+    // {30, 29, 2, 3, lanternfly_centi},
+    // {14, 0, 1, 3, dragonfly_spider},
+    // {1, 23, 6, 5, ant_lanternfly_zone}
 };
 
 static void set_spawn_zones()

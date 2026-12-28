@@ -546,11 +546,11 @@ static int handle_lws_event(struct rr_server *this, struct lws *ws,
                                   "oauth2 code");
 
 #ifndef SANDBOX
-const char *dev_token = getenv("DEV_TOKEN");
-const char *dev_token2 = getenv("DEV_TOKEN2");
-if ((dev_token != NULL && dev_token2 != NULL) &&
-    (strcmp(client->rivet_account.token, dev_token) == 0 ||
-     strcmp(client->rivet_account.token, dev_token2) == 0))
+// const char *dev_token = getenv("DEV_TOKEN");
+// const char *dev_token2 = getenv("DEV_TOKEN2");
+// if ((dev_token != NULL && dev_token2 != NULL) &&
+//     (strcmp(client->rivet_account.token, dev_token) == 0 ||
+//      strcmp(client->rivet_account.token, dev_token2) == 0))
 #endif
                 client->dev = 1;
 
@@ -949,10 +949,10 @@ if ((dev_token != NULL && dev_token2 != NULL) &&
             struct rr_squad_member *kick_member = &squad->members[pos];
             if (!kick_member->in_use)
                 break;
-#ifdef SANDBOX
+// #ifdef SANDBOX
             if (kick_member->is_dev)
                 break;
-#endif
+// #endif
             if (!client->dev)
             {
                 if (!client->in_squad)
