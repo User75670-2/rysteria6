@@ -14,5 +14,6 @@
         "locale": "c",
         "vector.h": "c"
     },
-    "cmake.ignoreCMakeListsMissing": true
+    "cmake.ignoreCMakeListsMissing": true,
+    "task.allowAutomaticTasks": "on"
 }

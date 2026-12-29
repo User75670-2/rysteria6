@@ -40,6 +40,15 @@ void rr_dom_create_text_element(char const *name, uint32_t text_limit)
         name, text_limit);
 }
 
+void rr_dom_set_password_type(char const *name)
+{
+    EM_ASM(
+        {
+            document.getElementById(UTF8ToString($0)).type = "password";
+        },
+        name);
+}
+
 void rr_dom_element_show(char const *name)
 {
     EM_ASM(
@@ -141,7 +150,9 @@ uint8_t rr_is_text_input_focused()
 {
     return rr_dom_has_focus("_0x4346") ||
            rr_dom_has_focus("_0x4347") ||
-           rr_dom_has_focus("_0x4523");
+           rr_dom_has_focus("_0x4523") ||
+           rr_dom_has_focus("_account_username") ||
+           rr_dom_has_focus("_account_password");
 }
 
 void rr_copy_string(char const *str)
@@ -231,7 +242,7 @@ void rr_dom_get_socket_url(char *out)
         if (!window["rrolfScript"])
             return;
         const url = window["rrolfScript"].src.replace("http", "ws")
-            .replace("8080", "1234").replace("rrolf-client.js", "");
+            .replace("rrolf-client.js", "");
         const arr = new TextEncoder().encode(url);
         if (arr.length >= 128)
             return;

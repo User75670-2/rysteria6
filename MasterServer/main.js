@@ -22,29 +22,25 @@ const fs = require("fs");
 const WSS = require("ws");
 const http = require("http")
 const crypto = require("crypto");
+const { promisify } = require("util");
 const protocol = require("./protocol");
 const GameServer = require("./gameserver");
 const GameClient = require("./client");
 const app = express();
-const port = 55554;
+const port = Number(process.env.MASTER_SERVER_PORT || 55554);
 const namespace = "/api";
 
 const DIRECTORY_SECRET = "a92pd3nf29d38tny9pr34dn3d908ntgb";
-const PASSWORD_SALT = process.env["PASSWORD_SALT"] || "";
 const CLOUD_TOKEN = "cloud.eyJ0eXAiOiJKV1QiLCJhbGciOiJFZERTQSJ9.CKOM_-XtMRCjtLqo-DAaEgoQjUflOmYrT3Sv5ckk4-Nk0yIWOhQKEgoQ6l7BiqssS-iYCw6PaqKKnA.Pgw_qDBaugBIFd7ilYcbbm_6yPNDeqreiDi1VBkKX84ER7CXvS-8abNuRhKtU_hDtgT9Sd4a7JWN68fdLnEKCA";
 const NAMESPACE_ID = "04cfba67-e965-4899-bcb9-b7497cc6863b";
 const SERVER_SECRET = "ad904nf3adrgnariwpanyf3qap8unri4t9b384wna3g34ytgdr4bwtvd4y";
-const CLIENT_ID = "1453525695228678349";
-const CLIENT_SECRET = process.env["CLIENT_SECRET"] || "";
-const BOT_TOKEN = process.env["BOT_TOKEN"] || "";
 const MAX_PETAL_COUNT = 28;
-
-if (!PASSWORD_SALT || !CLIENT_SECRET || !BOT_TOKEN)
-    console.warn("missing .env");
+const scrypt = promisify(crypto.scrypt);
 
 let database = {accounts: [], links: {}};
 let changed = false;
-const databaseFilePath = path.join(__dirname, "database.json");
+const databaseFilePath = process.env.MASTER_SERVER_DATABASE_PATH ||
+    path.join(__dirname, "database.json");
 
 if (fs.existsSync(databaseFilePath))
 {
@@ -58,9 +54,26 @@ if (fs.existsSync(databaseFilePath))
     }
 }
 
-const hash = s => crypto.createHash("sha512").update(s, "utf8").digest("hex");
+if (!Array.isArray(database.accounts))
+    database.accounts = [];
+if (!database.links || typeof database.links !== "object")
+    database.links = {};
+database.login_accounts = Object.assign(
+    Object.create(null),
+    database.login_accounts && typeof database.login_accounts === "object"
+        ? database.login_accounts
+        : {}
+);
+for (const uuid of database.accounts)
+{
+    const user = database[uuid];
+    if (user && typeof user.login_username === "string" &&
+        user.login_username)
+        database.login_accounts[user.login_username.toLowerCase()] = uuid;
+}
 
 app.use(cors());
+app.use(express.json({ limit: "8kb" }));
 
 app.use(function (req, res, next) {
     res.setHeader("X-Powered-By", "custom rrolf http server written in c")
@@ -69,7 +82,8 @@ app.use(function (req, res, next) {
 
 function is_valid_uuid(uuid)
 {
-    return uuid.length === 36 && uuid.match(/[0-9a-z]{8}-([0-9a-z]{4}-){3}[0-9a-z]{12}/) !== null;
+    return typeof uuid === "string" &&
+        /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(uuid);
 }
 
 function log(type, args, color = 31)
@@ -125,6 +139,8 @@ function apply_missing_defaults(account)
         mob_gallery: {},
         checkpoint: 0,
         discord_id: "",
+        login_username: "",
+        login_password_hash: "",
         // inflated_up_to: 1,
     };
 
@@ -203,7 +219,7 @@ async function db_read_or_create_user(username, password)
     {
         log("account create", [username]);
         const user = apply_missing_defaults({})
-        user.password = hash(username + PASSWORD_SALT);
+        user.password = crypto.randomBytes(32).toString("hex");
         user.username = username;
         await write_db_entry(username, user);
         return user;
@@ -284,109 +300,158 @@ async function handle_error(res, cb)
     }
 }
 
-async function discord_oauth2(code) {
-    let res = await fetch("https://discord.com/api/oauth2/token", {
-        method: "POST",
-        body: new URLSearchParams({
-            "grant_type": "authorization_code",
-            "code": code,
-            "redirect_uri": "https://rysteria.pro/",
-            "client_id": CLIENT_ID,
-            "client_secret": CLIENT_SECRET
-        })
-    });
-    if (!res.ok) throw new Error([res.url, res.status, res.statusText, await res.text()].join(" "));
-    const token = (await res.json())["access_token"];
-    res = await fetch("https://discord.com/api/v10/users/@me", {
-        headers: {
-            "Authorization": "Bearer " + token
-        }
-    });
-    if (!res.ok) throw new Error([res.url, res.status, res.statusText, await res.text()].join(" "));
-    const id = (await res.json())["id"];
-    try {
-        // hehehehaw
-        res = await fetch('https://discord.com/api/v10/guilds/1229302334396563596/members/' + id, {
-            method: "PUT",
-            headers: {
-                "Authorization": "Bot " + BOT_TOKEN,
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                "access_token": token
-            })
-        });
-        if (!res.ok) throw new Error([res.url, res.status, res.statusText, await res.text()].join(" "));
-    } catch (e) {
-        console.error(e);
-    }
-    return id;
+function valid_auth_input(username, password)
+{
+    return typeof username === "string" &&
+        /^[a-zA-Z0-9_]{3,24}$/.test(username) &&
+        username.toLowerCase() !== "guest" &&
+        typeof password === "string" &&
+        password.length >= 8 &&
+        Buffer.byteLength(password, "utf8") <= 128;
 }
 
-async function discord_name(id) {
-    if (!id)
-        return "";
-    try {
-        const res = await fetch("https://discord.com/api/v10/users/" + id, {
-            headers: {
-                "Authorization": "Bot " + BOT_TOKEN
-            }
-        });
-        if (!res.ok) throw new Error([res.url, res.status, res.statusText, await res.text()].join(" "));
-        return (await res.json())["username"];
-    } catch (e) {
-        console.error(e);
-        return id;
-    }
+async function make_password_hash(password)
+{
+    const salt = crypto.randomBytes(16);
+    const derived = await scrypt(password, salt, 64);
+    return `${salt.toString("hex")}:${derived.toString("hex")}`;
 }
 
-app.get(`${namespace}/account_link/:old_username/:old_password/:username/:password`, async (req, res) => {
-    const {old_username, old_password, username, password} = req.params;
-    handle_error(res, async () => {
-        if (old_username === username)
-            return "same uuid linkage not valid";
-        if (!is_valid_uuid(old_username) || !is_valid_uuid(username))
-            return "invalid uuid";
-        const old_account = await db_read_user(old_username, old_password);
-        if (!old_account)
-        {
-            return "failed";
-        }
-        const new_account = await db_read_user(username, password);
-        database.links.push([old_username, username, old_account, new_account]);
-        changed = true;
-        if (!new_account || (new_account.xp * 3 <= old_account.xp))
-        {
-            log("account_link", [old_username, username]);
-            old_account.linked_from = {...old_account};
-            old_account.password = hash(username + PASSWORD_SALT);
-            old_account.username = username;
-            connected_clients[username] = old_account;
-            await write_db_entry(username, old_account);
-            await write_db_entry(old_username, null);
-            delete connected_clients[username];
-        }
-        else
-        {
-            log("account_login", [old_username, username, new_account.xp, old_account.xp]);
-        }
-        return "success";
-    });
+async function verify_password(password, stored)
+{
+    if (typeof stored !== "string")
+        return false;
+    const [saltHex, hashHex] = stored.split(":");
+    if (!/^[0-9a-f]{32}$/.test(saltHex || "") ||
+        !/^[0-9a-f]{128}$/.test(hashHex || ""))
+        return false;
+    const expected = Buffer.from(hashHex, "hex");
+    const actual = await scrypt(password, Buffer.from(saltHex, "hex"), 64);
+    return crypto.timingSafeEqual(actual, expected);
+}
+
+const login_attempts = new Map();
+const registering_usernames = new Set();
+const registering_guest_uuids = new Set();
+function auth_rate_limited(username)
+{
+    const now = Date.now();
+    if (login_attempts.size >= 5000)
+        for (const [key, attempt] of login_attempts)
+            if (now - attempt.started_at >= 15 * 60 * 1000)
+                login_attempts.delete(key);
+    const attempt = login_attempts.get(username);
+    if (!attempt && login_attempts.size >= 5000)
+        return true;
+    if (!attempt || now - attempt.started_at >= 15 * 60 * 1000)
+    {
+        login_attempts.set(username, { started_at: now, count: 1 });
+        return false;
+    }
+    attempt.count++;
+    return attempt.count > 10;
+}
+
+function auth_response(res, status, error)
+{
+    res.status(status).json({ error });
+}
+
+app.post(`${namespace}/account/register`, async (req, res) => {
+    const { username, password, guest_uuid, guest_token } = req.body || {};
+    if (!valid_auth_input(username, password))
+        return auth_response(res, 400,
+            "Choose a non-Guest username with 3-24 letters, numbers, or underscores, and a password of at least 8 characters.");
+    if (guest_uuid && !is_valid_uuid(guest_uuid))
+        return auth_response(res, 400, "The current guest account is invalid. Reload and try again.");
+
+    const displayUsername = username.trim();
+    const normalizedUsername = displayUsername.toLowerCase();
+    if (auth_rate_limited(normalizedUsername))
+        return auth_response(res, 429, "Too many attempts. Try again in 15 minutes.");
+    if (database.login_accounts[normalizedUsername])
+        return auth_response(res, 409, "That username is already taken.");
+    if (registering_usernames.has(normalizedUsername))
+        return auth_response(res, 409, "That username is already being registered.");
+
+    const uuid = is_valid_uuid(guest_uuid) ? guest_uuid : crypto.randomUUID();
+    if (registering_guest_uuids.has(uuid))
+        return auth_response(res, 409, "This guest account is already being registered.");
+    registering_usernames.add(normalizedUsername);
+    registering_guest_uuids.add(uuid);
+    try
+    {
+        const user = guest_uuid
+            ? await db_read_user(uuid, SERVER_SECRET)
+            : await db_read_or_create_user(uuid, SERVER_SECRET);
+        const suppliedToken = Buffer.from(
+            typeof guest_token === "string" ? guest_token : "");
+        const expectedToken = Buffer.from(user ? user.password : "");
+        if (guest_uuid &&
+            (!user || suppliedToken.length !== expectedToken.length ||
+             !crypto.timingSafeEqual(suppliedToken, expectedToken)))
+            return auth_response(res, 401,
+                "Could not verify this guest account. Reload the game and try again.");
+        if (!user)
+            return auth_response(res, 404, "The guest account was not found.");
+        if (user.login_username)
+            return auth_response(res, 409, "This guest account already has a username and password.");
+
+        user.login_username = displayUsername;
+        user.login_password_hash = await make_password_hash(password);
+        user.password = crypto.randomBytes(32).toString("hex");
+        database.login_accounts[normalizedUsername] = user.username;
+        await write_db_entry(user.username, user);
+        saveDatabaseToFile();
+        res.status(201).json({
+            uuid: user.username,
+            token: user.password,
+            username: user.login_username
+        });
+    }
+    catch (error)
+    {
+        console.error("account registration failed", error);
+        auth_response(res, 500, "Could not create the account. Please try again.");
+    }
+    finally
+    {
+        registering_usernames.delete(normalizedUsername);
+        registering_guest_uuids.delete(uuid);
+    }
 });
 
-app.get(`${namespace}/user_get_password/:password`, async (req, res) => {
-    const {password} = req.params;
-    handle_error(res, async () => {
-        // const d = await fetch("https://identity.api.rivet.gg/v1/identities/self/profile", {
-        //     headers: {
-        //         Authorization: "Bearer " + password
-        //     }
-        // });
-        // if (d.status != 200)
-        //     throw new Error(JSON.stringify(await d.text()));
-        // const j = await d.json();
-        return hash("fucking shit");
-    });
+app.post(`${namespace}/account/login`, async (req, res) => {
+    const { username, password } = req.body || {};
+    if (typeof username !== "string" || typeof password !== "string" ||
+        !/^[a-zA-Z0-9_]{3,24}$/.test(username) ||
+        Buffer.byteLength(password, "utf8") > 128)
+        return auth_response(res, 400, "Enter a valid username and password.");
+
+    const normalizedUsername = username.trim().toLowerCase();
+    if (auth_rate_limited(normalizedUsername))
+        return auth_response(res, 429, "Too many attempts. Try again in 15 minutes.");
+
+    try
+    {
+        const uuid = database.login_accounts[normalizedUsername];
+        const user = uuid ? await db_read_user(uuid, SERVER_SECRET) : null;
+        const valid = user &&
+            await verify_password(password, user.login_password_hash);
+        if (!valid)
+            return auth_response(res, 401, "Incorrect username or password.");
+
+        res.json({
+            uuid: user.username,
+            token: user.password,
+            username: user.login_username
+        });
+    }
+    catch (error)
+    {
+        console.error("account login failed", error);
+        auth_response(res, 500, "Could not sign in. Please try again.");
+    }
 });
 
 app.get(`${namespace}/user_get_server_alias/:alias`, async (req, res) => {
@@ -438,14 +503,13 @@ wss.on("connection", (ws, req) => {
             {
                 const uuid = decoder.ReadStringNT();
                 const token = decoder.ReadStringNT();
-                const code = decoder.ReadStringNT();
+                decoder.ReadStringNT();
                 const nonce = decoder.ReadVarUint();
                 const pos = decoder.ReadUint8();
-                log("attempt init", [uuid, token, code]);
+                log("attempt init", [uuid]);
                 try {
                     let user = await db_read_user(uuid, SERVER_SECRET);
-                    if (!user || !is_valid_uuid(uuid) ||
-                        (user.password === hash(user.username + PASSWORD_SALT) && token !== user.password)) {
+                    if (!user || !is_valid_uuid(uuid) || token !== user.password) {
                         user = await db_read_or_create_user(crypto.randomUUID(), SERVER_SECRET);
                         // log("player force disconnect", [uuid]);
                         // const encoder = new protocol.BinaryWriter();
@@ -455,25 +519,10 @@ wss.on("connection", (ws, req) => {
                         // ws.send(encoder.data.subarray(0, encoder.at));
                         // break;
                     }
-                    let discord;
-                    if (code) {
-                        try {
-                            discord = await discord_oauth2(code);
-                        } catch (e) {
-                            console.error(e);
-                        }
-                    }
-                    if (discord) {
-                        if (!user.discord_id && !database.links[discord]) {
-                            user.discord_id = discord;
-                            database.links[discord] = user.username;
-                            log("discord link", [user.username, discord]);
-                        } else if (database.links[discord])
-                            user = await db_read_or_create_user(database.links[discord], SERVER_SECRET);
-                    }
-                    user.password = hash(user.username + PASSWORD_SALT);
                     write_db_entry(user.username, user);
-                    connected_clients[user.username] = new GameClient(user, game_server.alias, nonce, await discord_name(user.discord_id));
+                    connected_clients[user.username] = new GameClient(
+                        user, game_server.alias, nonce,
+                        user.login_username || "Guest");
                     game_server.clients[pos] = user.username;
                     const encoder = new protocol.BinaryWriter();
                     encoder.WriteUint8(1);

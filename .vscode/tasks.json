@@ -4,9 +4,9 @@
         {
             "label": "HTTP Server",
             "type": "shell",
-            "command": "http-server -c-1 --port 8080",
+            "command": "node tunnel-proxy.js",
             "options": {
-                "cwd": "${workspaceFolder}/Client/public"
+                "cwd": "${workspaceFolder}"
             },
             "isBackground": true,
             "runOptions": {

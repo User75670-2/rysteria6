@@ -168,10 +168,10 @@ void rr_server_client_write_account(struct rr_server_client *client)
                                    encoder.current - encoder.start);
 }
 
-void rr_server_client_write_oauth2_data(struct rr_server_client *client) {
+void rr_server_client_write_account_data(struct rr_server_client *client) {
     struct proto_bug encoder;
     proto_bug_init(&encoder, outgoing_message);
-    proto_bug_write_uint8(&encoder, rr_clientbound_oauth2_data, "header");
+    proto_bug_write_uint8(&encoder, rr_clientbound_account_data, "header");
     proto_bug_write_string(&encoder, client->rivet_account.uuid,
                            sizeof client->rivet_account.uuid, "uuid");
     proto_bug_write_string(&encoder, client->rivet_account.token,

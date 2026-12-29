@@ -32,7 +32,7 @@
 #ifdef RIVET_BUILD
 #define BASE_API_URL "https://rrolf.io/api/"
 #else
-#define BASE_API_URL "http://localhost:55554/"
+#define BASE_API_URL "/api/"
 #endif
 
 #define RR_RIVET_CURL_PROLOGUE                                                 \

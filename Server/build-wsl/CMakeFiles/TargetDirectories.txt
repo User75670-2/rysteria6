@@ -1,0 +1,3 @@
+/home/user/rysteria6/Server/build-wsl/CMakeFiles/rrolf-server.dir
+/home/user/rysteria6/Server/build-wsl/CMakeFiles/edit_cache.dir
+/home/user/rysteria6/Server/build-wsl/CMakeFiles/rebuild_cache.dir

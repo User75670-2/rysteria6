@@ -231,31 +231,6 @@ static void rr_game_autocraft_tick(struct rr_game *this, float delta)
     this->crafting_data.crafting_id = this->crafting_data.crafting_rarity = 0;
 }
 
-/*
-void rr_api_on_get_password(char *s, void *captures)
-{
-    struct rr_game *this = captures;
-    strcpy(this->rivet_account.api_password, s);
-    this->logged_in = 1;
-    rr_game_connect_socket(this);
-}
-
-void rr_rivet_on_log_in(char *token, char *avatar_url, char *name,
-                        char *account_number, char *uuid, uint8_t linked,
-                        void *captures)
-{
-    struct rr_game *this = captures;
-    strcpy(this->rivet_account.token, token);
-    strcpy(this->rivet_account.name, name);
-    strcpy(this->rivet_account.avatar_url, avatar_url);
-    strcpy(this->rivet_account.account_number, account_number);
-    strcpy(this->rivet_account.uuid, uuid);
-    this->account_linked = linked;
-
-    // rr_api_get_password(this->rivet_account.token, this);
-    rr_api_on_get_password("5d68a8ec6cbf3997a641803260390362d59681bc7524ef3a3fd67afddaba0ba96d1196d30834aa25aa1440cadffb4c87af6495e613c535b793cc1c71aa8c4d04", this);
-}
-*/
 static struct rr_ui_element *make_label_tooltip(char const *text, float size)
 {
     return rr_ui_set_background(
@@ -268,6 +243,12 @@ static uint8_t simulation_not_ready(struct rr_ui_element *this,
                                     struct rr_game *game)
 {
     return 1 - game->simulation_ready;
+}
+
+static uint8_t guest_account_reminder_should_show(struct rr_ui_element *this,
+                                                  struct rr_game *game)
+{
+    return !game->account_linked && !game->simulation_ready;
 }
 
 static uint8_t simulation_ready(struct rr_ui_element *this,
@@ -402,7 +383,7 @@ void rr_game_init(struct rr_game *this)
     strcpy(this->rivet_account.token, "");
     strcpy(this->rivet_account.code, "");
     strcpy(this->rivet_account.uuid, "");
-    rr_discord_oauth2_init(this);
+    rr_account_session_init(this);
 
     // clang-format off
     rr_ui_container_add_element(
@@ -598,6 +579,30 @@ void rr_game_init(struct rr_game *this)
             0x00000000),
         simulation_not_ready)
     );
+
+    rr_ui_container_add_element(
+        this->window,
+        rr_ui_v_pad(
+            rr_ui_link_toggle(
+                rr_ui_set_justify(
+                    rr_ui_set_background(
+                        rr_ui_v_container_init(
+                            rr_ui_container_init(), 12, 2,
+                            rr_ui_h_container_init(
+                                rr_ui_container_init(), 0, 4,
+                                rr_ui_text_init("Warning:", 15, 0xffffe080),
+                                rr_ui_text_init(
+                                    "Guest progress may be lost.", 15,
+                                    0xffffffff),
+                                NULL),
+                            rr_ui_text_init(
+                                "Log in or create an account to save it.", 15,
+                                0xffffffff),
+                            NULL),
+                        0x40ffffff),
+                    0, -1),
+                guest_account_reminder_should_show),
+            20));
     
     rr_ui_container_add_element(this->window, rr_ui_finished_game_screen_init());
     rr_ui_container_add_element(this->window, rr_ui_loot_container_init());
@@ -1263,8 +1268,8 @@ void rr_game_websocket_on_event_function(enum rr_websocket_event_type type,
                           this->crafting_data.temp_fails)) / 5.0f;
             break;
         }
-        case rr_clientbound_oauth2_data:
-            rr_discord_oauth2_read_data(this, &encoder);
+        case rr_clientbound_account_data:
+            rr_account_data_read(this, &encoder);
             break;
         default:
             RR_UNREACHABLE("how'd this happen");

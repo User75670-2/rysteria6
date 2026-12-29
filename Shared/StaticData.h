@@ -64,7 +64,7 @@ enum rr_clientbound_packet_header
     rr_clientbound_squad_leave,
     rr_clientbound_account_result,
     rr_clientbound_craft_result,
-    rr_clientbound_oauth2_data
+    rr_clientbound_account_data
 };
 
 enum rr_dev_cheat_type

@@ -48,12 +48,6 @@ RR_SERVER_ONLY(extern void rr_rivet_lobbies_set_closed(char const *lobby_token,
 RR_CLIENT_ONLY(extern void rr_rivet_lobbies_find(void *captures,
                                                  char const *region);)
 RR_CLIENT_ONLY(extern void rr_rivet_lobbies_join(void *captures, char const *);)
-RR_CLIENT_ONLY(extern void rr_rivet_identities_create_guest(void *captures);)
-RR_CLIENT_ONLY(extern void rr_rivet_link_account(char *game_user,
-                                                 char *api_password,
-                                                 void *captures);)
-
-RR_CLIENT_ONLY(extern void rr_discord_oauth2_init(void *);)
-RR_CLIENT_ONLY(extern void rr_discord_oauth2_on_log_in(char *, char *, char *, void *);)
-RR_CLIENT_ONLY(extern void rr_discord_oauth2_link_account();)
-RR_CLIENT_ONLY(extern void rr_discord_oauth2_read_data(void *, void *);)
+RR_CLIENT_ONLY(extern void rr_account_session_init(void *);)
+RR_CLIENT_ONLY(extern void rr_account_session_on_log_in(char *, char *, char *, void *);)
+RR_CLIENT_ONLY(extern void rr_account_data_read(void *, void *);)

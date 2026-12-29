@@ -2,7 +2,7 @@ FROM mcr.microsoft.com/devcontainers/base:debian
 
 RUN apt-get update && export DEBIAN_FRONTEND=noninteractive && \
     apt-get install --assume-yes --no-install-recommends \
-        npm nodejs cmake clang libwebsockets-dev libclang-rt-dev
+        npm nodejs cmake clang build-essential libwebsockets-dev libclang-rt-dev libcurl4-openssl-dev
 
 RUN npm install --global http-server
 

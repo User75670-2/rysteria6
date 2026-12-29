@@ -381,10 +381,14 @@ static int handle_lws_event(struct rr_server *this, struct lws *ws,
         char xff[100];
         if (lws_hdr_copy(ws, xff, 100, WSI_TOKEN_X_FORWARDED_FOR) <= 0)
         {
-            lws_close_reason(ws, LWS_CLOSE_STATUS_GOINGAWAY,
-                             (uint8_t *)"could not get xff header",
-                             sizeof "could not get xff header" - 1);
-            return -1;
+            if (lws_get_peer_simple(ws, xff, sizeof xff) == NULL ||
+                xff[0] == '\0')
+            {
+                lws_close_reason(ws, LWS_CLOSE_STATUS_GOINGAWAY,
+                                 (uint8_t *)"could not determine client address",
+                                 sizeof "could not determine client address" - 1);
+                return -1;
+            }
         }
         puts(xff);
         for (uint64_t i = 0; i < RR_MAX_CLIENT_COUNT; i++)
@@ -546,13 +550,11 @@ static int handle_lws_event(struct rr_server *this, struct lws *ws,
                                   "oauth2 code");
 
 #ifndef SANDBOX
-// const char *dev_token = getenv("DEV_TOKEN");
-// const char *dev_token2 = getenv("DEV_TOKEN2");
-// if ((dev_token != NULL && dev_token2 != NULL) &&
-//     (strcmp(client->rivet_account.token, dev_token) == 0 ||
-//      strcmp(client->rivet_account.token, dev_token2) == 0))
+        const char *dev_token = getenv("DEV_TOKEN");
+        const char *dev_token2 = getenv("DEV_TOKEN2");
+        client->dev = (dev_token != NULL && strcmp(client->rivet_account.token, dev_token) == 0) ||
+                      (dev_token2 != NULL && strcmp(client->rivet_account.token, dev_token2) == 0);
 #endif
-                client->dev = 1;
 
 #ifdef RIVET_BUILD
             struct connected_captures *captures = malloc(sizeof *captures);
@@ -949,10 +951,10 @@ static int handle_lws_event(struct rr_server *this, struct lws *ws,
             struct rr_squad_member *kick_member = &squad->members[pos];
             if (!kick_member->in_use)
                 break;
-// #ifdef SANDBOX
+#ifdef SANDBOX
             if (kick_member->is_dev)
                 break;
-// #endif
+#endif
             if (!client->dev)
             {
                 if (!client->in_squad)
@@ -1419,7 +1421,7 @@ static int api_lws_callback(struct lws *ws, enum lws_callback_reasons reason,
                                   "header");
             rr_server_client_write_message(client, encoder.start,
                                            encoder.current - encoder.start);
-            rr_server_client_write_oauth2_data(client);
+            rr_server_client_write_account_data(client);
             rr_server_client_write_account(client);
             printf("<rr_server::account_read::%s>\n",
                    client->rivet_account.uuid);
