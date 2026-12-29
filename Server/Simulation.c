@@ -46,6 +46,20 @@ static void set_respawn_zone(struct rr_component_arena *arena, uint32_t x,
 #define SPAWN_ZONE_X 1
 #define SPAWN_ZONE_Y 1
 
+static const uint8_t world_biomes[] = {
+    rr_biome_id_hell_creek,
+    rr_biome_id_garden,
+    rr_biome_id_ocean,
+};
+
+static uint8_t is_world_arena(EntityIdx arena_id)
+{
+    for (size_t i = 0; i < sizeof world_biomes / sizeof world_biomes[0]; ++i)
+        if (arena_id == RR_BIOME_ARENA_ID(world_biomes[i]))
+            return 1;
+    return 0;
+}
+
 static void set_special_zone(uint8_t biome, uint8_t (*fun)(), uint32_t x,
                              uint32_t y, uint32_t w, uint32_t h)
 {
@@ -159,34 +173,6 @@ uint8_t dako_spider_pecti_zone() {
     return rr_frand() > 0.5 ? rr_mob_id_pectinodon : rr_frand() > 0.3 ? rr_mob_id_dakotaraptor : rr_mob_id_spider; 
 }
 
-uint8_t garden_zone()
-{
-    if (rr_frand() < 0.85) {
-    float seed = rr_frand();
-
-    if ((seed -= 0.03053) < 0)
-        return rr_mob_id_fern;
-    if ((seed -= 0.00051) < 0)
-        return rr_mob_id_tree;
-    if ((seed -= 0.00204) < 0)
-        return rr_mob_id_meteor;
-    if ((seed -= 0.23) < 0)
-        return rr_mob_id_ant;
-    if ((seed -= 0.06) < 0)
-        return rr_mob_id_hornet;
-    if ((seed -= 0.21) < 0)
-        return rr_mob_id_dragonfly;
-    if ((seed -= 0.03) < 0)
-        return rr_mob_id_honeybee;
-    if ((seed -= 0.22) < 0)
-        return rr_mob_id_spider;
-    if ((seed -= 0.015) < 0)
-        return rr_mob_id_house_centipede;
-    if ((seed -= 0.2) < 0)
-        return rr_mob_id_lanternfly;
-    return rr_mob_id_beehive; //0.001915
-    } else return rr_frand() < 0.5 ? rr_mob_id_triceratops : rr_mob_id_pectinodon;
-}
 uint8_t ant_centi_zone() {
     return rr_frand() > 0.2 ? rr_mob_id_ant : rr_mob_id_house_centipede;
 }
@@ -210,7 +196,8 @@ uint8_t dragonfly_spider() {
 }
 uint8_t tree_meteor_zone() {
     return rr_frand() > 0.2 ? rr_mob_id_tree : 
-                                rr_frand() > 0.5 ? rr_mob_id_meteor : garden_zone();
+                                rr_frand() > 0.5 ? rr_mob_id_meteor :
+                                    get_spawn_id(rr_biome_id_garden, NULL);
 }
 uint8_t hornet_tree_zone() {
     return rr_frand() > 0.02 ? rr_mob_id_hornet : rr_mob_id_tree;
@@ -226,7 +213,8 @@ uint8_t ant_bee_zone() {
     return rr_frand() > 0.4 ? rr_mob_id_ant : rr_mob_id_honeybee;
 }
 uint8_t pecti_zone() {
-    return rr_frand() > 0.5 ? rr_mob_id_pectinodon : garden_zone();
+    return rr_frand() > 0.5 ? rr_mob_id_pectinodon :
+        get_spawn_id(rr_biome_id_garden, NULL);
 }
 uint8_t spider_fern_ant_zone() {
     return rr_frand() > 0.5 ? rr_mob_id_spider :
@@ -273,7 +261,6 @@ static const struct zone hell_creek_zone_positions[] = {
 };
 
 static const struct zone garden_zone_positions[] = {
-    {0, 0, 40, 40, garden_zone},
     {14, 21, 2, 2, tree_meteor_zone},
     {20, 17, 3, 3, hornet_tree_zone},
     {15, 30, 5, 2, spider_zone},
@@ -297,8 +284,8 @@ static const struct zone garden_zone_positions[] = {
 
 static void set_spawn_zones(uint8_t biome)
 {
-    const struct zone *zone_positions;
-    size_t zone_position_count;
+    const struct zone *zone_positions = NULL;
+    size_t zone_position_count = 0;
     switch (biome)
     {
     case rr_biome_id_hell_creek:
@@ -311,8 +298,10 @@ static void set_spawn_zones(uint8_t biome)
         zone_position_count =
             sizeof garden_zone_positions / sizeof garden_zone_positions[0];
         break;
+    case rr_biome_id_ocean:
+        break;
     default:
-        assert(0 && "unsupported global biome");
+        assert(0 && "unsupported world biome");
         return;
     }
 
@@ -327,9 +316,9 @@ static void set_spawn_zones(uint8_t biome)
 void rr_simulation_init(struct rr_simulation *this)
 {
     memset(this, 0, sizeof *this);
-    for (uint8_t biome = rr_biome_id_hell_creek;
-         biome <= rr_biome_id_garden; ++biome)
+    for (size_t i = 0; i < sizeof world_biomes / sizeof world_biomes[0]; ++i)
     {
+        uint8_t biome = world_biomes[i];
         EntityIdx id = rr_simulation_alloc_entity(this);
         struct rr_component_arena *arena = rr_simulation_add_arena(this, id);
         arena->biome = biome;
@@ -482,8 +471,7 @@ static void despawn_mob(EntityIdx entity, void *_simulation)
     struct rr_simulation *this = _simulation;
     struct rr_component_physical *physical =
         rr_simulation_get_physical(this, entity);
-    if (physical->arena != RR_BIOME_ARENA_ID(rr_biome_id_hell_creek) &&
-        physical->arena != RR_BIOME_ARENA_ID(rr_biome_id_garden))
+    if (!is_world_arena(physical->arena))
         return;
     if (rr_simulation_has_arena(this, entity))
         return;
@@ -576,9 +564,9 @@ static int tick_grid(struct rr_simulation *this, EntityIdx arena_id,
 
 static void tick_maze(struct rr_simulation *this)
 {
-    for (uint8_t biome = rr_biome_id_hell_creek;
-         biome <= rr_biome_id_garden; ++biome)
+    for (size_t i = 0; i < sizeof world_biomes / sizeof world_biomes[0]; ++i)
     {
+        uint8_t biome = world_biomes[i];
         struct rr_component_arena *arena = rr_simulation_get_arena(
             this, RR_BIOME_ARENA_ID(biome));
         for (uint32_t i = 0;
@@ -590,9 +578,9 @@ static void tick_maze(struct rr_simulation *this)
     rr_simulation_for_each_flower(this, this, count_flower_vicinity);
     rr_simulation_for_each_mob(this, this, despawn_mob);
 
-    for (uint8_t biome = rr_biome_id_hell_creek;
-         biome <= rr_biome_id_garden; ++biome)
+    for (size_t i = 0; i < sizeof world_biomes / sizeof world_biomes[0]; ++i)
     {
+        uint8_t biome = world_biomes[i];
         EntityIdx arena_id = RR_BIOME_ARENA_ID(biome);
         struct rr_component_arena *arena =
             rr_simulation_get_arena(this, arena_id);

@@ -18,7 +18,8 @@
 
 #include <Shared/SimulationCommon.h>
 
-#define RR_BIOME_ARENA_ID(biome) ((EntityIdx)(biome) + 1)
+#define RR_BIOME_ARENA_ID(biome)                                              \
+    ((EntityIdx)((biome) == rr_biome_id_ocean ? 3 : (biome) + 1))
 
 void rr_simulation_tick(struct rr_simulation *);
 

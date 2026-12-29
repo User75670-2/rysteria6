@@ -141,6 +141,10 @@ static void submit_authentication(uint8_t register_account)
                 window.localStorage.getItem("rivet_account_uuid") || "";
             const guestToken =
                 window.localStorage.getItem("DO_NOT_SHARE_account_token") || "";
+            if ($0 && (!guestUuid || !guestToken)) {
+                window.alert("Wait for the game to connect before creating an account.");
+                return;
+            }
             const endpoint = $0 ? "/api/account/register" : "/api/account/login";
             fetch(endpoint, {
                 method: "POST",

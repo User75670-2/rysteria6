@@ -362,8 +362,10 @@ app.post(`${namespace}/account/register`, async (req, res) => {
     if (!valid_auth_input(username, password))
         return auth_response(res, 400,
             "Choose a non-Guest username with 3-24 letters, numbers, or underscores, and a password of at least 8 characters.");
-    if (guest_uuid && !is_valid_uuid(guest_uuid))
-        return auth_response(res, 400, "The current guest account is invalid. Reload and try again.");
+    if (!is_valid_uuid(guest_uuid) ||
+        typeof guest_token !== "string" || guest_token.length === 0)
+        return auth_response(res, 400,
+            "The current guest account is not ready. Wait for the game to connect, then try again.");
 
     const displayUsername = username.trim();
     const normalizedUsername = displayUsername.toLowerCase();
@@ -374,26 +376,20 @@ app.post(`${namespace}/account/register`, async (req, res) => {
     if (registering_usernames.has(normalizedUsername))
         return auth_response(res, 409, "That username is already being registered.");
 
-    const uuid = is_valid_uuid(guest_uuid) ? guest_uuid : crypto.randomUUID();
+    const uuid = guest_uuid;
     if (registering_guest_uuids.has(uuid))
         return auth_response(res, 409, "This guest account is already being registered.");
     registering_usernames.add(normalizedUsername);
     registering_guest_uuids.add(uuid);
     try
     {
-        const user = guest_uuid
-            ? await db_read_user(uuid, SERVER_SECRET)
-            : await db_read_or_create_user(uuid, SERVER_SECRET);
-        const suppliedToken = Buffer.from(
-            typeof guest_token === "string" ? guest_token : "");
+        const user = await db_read_user(uuid, SERVER_SECRET);
+        const suppliedToken = Buffer.from(guest_token);
         const expectedToken = Buffer.from(user ? user.password : "");
-        if (guest_uuid &&
-            (!user || suppliedToken.length !== expectedToken.length ||
-             !crypto.timingSafeEqual(suppliedToken, expectedToken)))
+        if (!user || suppliedToken.length !== expectedToken.length ||
+            !crypto.timingSafeEqual(suppliedToken, expectedToken))
             return auth_response(res, 401,
                 "Could not verify this guest account. Reload the game and try again.");
-        if (!user)
-            return auth_response(res, 404, "The guest account was not found.");
         if (user.login_username)
             return auth_response(res, 409, "This guest account already has a username and password.");
 

@@ -65,16 +65,26 @@ void rr_server_client_create_flower(struct rr_server_client *this)
     struct rr_component_arena *arena =
         rr_simulation_get_arena(simulation, physical->arena);
     struct rr_maze_declaration *decl = arena->maze;
-    if (this->checkpoint >= decl->checkpoint_count)
-        this->checkpoint = 0;
-    rr_component_physical_set_x(
-        physical,
-        2 * decl->grid_size * (decl->checkpoints[this->checkpoint].spawn_x +
-                               rr_frand()));
-    rr_component_physical_set_y(
-        physical,
-        2 * decl->grid_size * (decl->checkpoints[this->checkpoint].spawn_y +
-                               rr_frand()));
+    if (decl->checkpoint_count == 0)
+    {
+        rr_component_physical_set_x(
+            physical, arena->respawn_zone.x + 2 * decl->grid_size * rr_frand());
+        rr_component_physical_set_y(
+            physical, arena->respawn_zone.y + 2 * decl->grid_size * rr_frand());
+    }
+    else
+    {
+        if (this->checkpoint >= decl->checkpoint_count)
+            this->checkpoint = 0;
+        rr_component_physical_set_x(
+            physical,
+            2 * decl->grid_size *
+                (decl->checkpoints[this->checkpoint].spawn_x + rr_frand()));
+        rr_component_physical_set_y(
+            physical,
+            2 * decl->grid_size *
+                (decl->checkpoints[this->checkpoint].spawn_y + rr_frand()));
+    }
     struct rr_binary_encoder encoder;
     rr_binary_encoder_init(&encoder, outgoing_message);
     rr_binary_encoder_write_uint8(&encoder, 3);

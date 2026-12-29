@@ -41,6 +41,37 @@ uint32_t get_spawn_rarity(float difficulty)
 
 uint8_t get_spawn_id(uint8_t biome, struct rr_maze_grid *zone)
 {
+    if (biome == rr_biome_id_garden)
+    {
+        if (rr_frand() < 0.85)
+        {
+            double seed = rr_frand();
+            if ((seed -= 0.03053) < 0)
+                return rr_mob_id_fern;
+            if ((seed -= 0.00051) < 0)
+                return rr_mob_id_tree;
+            if ((seed -= 0.00204) < 0)
+                return rr_mob_id_meteor;
+            if ((seed -= 0.23) < 0)
+                return rr_mob_id_ant;
+            if ((seed -= 0.06) < 0)
+                return rr_mob_id_hornet;
+            if ((seed -= 0.21) < 0)
+                return rr_mob_id_dragonfly;
+            if ((seed -= 0.03) < 0)
+                return rr_mob_id_honeybee;
+            if ((seed -= 0.22) < 0)
+                return rr_mob_id_spider;
+            if ((seed -= 0.015) < 0)
+                return rr_mob_id_house_centipede;
+            if ((seed -= 0.2) < 0)
+                return rr_mob_id_lanternfly;
+            return rr_mob_id_beehive;
+        }
+        return rr_frand() < 0.5 ? rr_mob_id_triceratops
+                                : rr_mob_id_pectinodon;
+    }
+
     double *table = biome == 0 ? RR_HELL_CREEK_MOB_ID_RARITY_COEFFICIENTS
                                : RR_GARDEN_MOB_ID_RARITY_COEFFICIENTS;
     double seed = rr_frand();

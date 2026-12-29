@@ -54,7 +54,8 @@
 
 void rr_game_set_biome(struct rr_game *this, uint8_t biome)
 {
-    if (biome != rr_biome_id_hell_creek && biome != rr_biome_id_garden)
+    if (biome != rr_biome_id_hell_creek && biome != rr_biome_id_garden &&
+        biome != rr_biome_id_ocean)
         return;
     this->selected_biome = biome;
     this->biome_switch_pending = 1;
@@ -517,6 +518,9 @@ void rr_game_init(struct rr_game *this)
                                             rr_ui_biome_button_init(
                                                 "Garden", 0xff55cc66,
                                                 rr_biome_id_garden),
+                                            rr_ui_biome_button_init(
+                                                "Ocean", 0xff165d76,
+                                                rr_biome_id_ocean),
                                             NULL),
                                         simulation_not_ready),
                                     rr_ui_h_container_init(
@@ -1715,11 +1719,13 @@ void rr_game_tick(struct rr_game *this, float delta)
                 rr_renderer_translate(this->renderer, newLeftX + GRID_SIZE / 2,
                                       currY + GRID_SIZE / 2);
                 rr_renderer_scale(this->renderer, (GRID_SIZE + 2) / 256);
-                if (this->selected_biome == 0)
-                                                    rr_renderer_draw_tile_hell_creek(this->renderer,
+                if (this->selected_biome == rr_biome_id_hell_creek)
+                    rr_renderer_draw_tile_hell_creek(this->renderer,
                                                      tile_index);
+                else if (this->selected_biome == rr_biome_id_garden)
+                    rr_renderer_draw_tile_garden(this->renderer, tile_index);
                 else
-                                    rr_renderer_draw_tile_garden(this->renderer, tile_index);
+                    rr_renderer_draw_tile_ocean(this->renderer, tile_index);
 
                 rr_renderer_context_state_free(this->renderer, &state);
             }

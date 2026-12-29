@@ -89,6 +89,8 @@ enum rr_biome_id
     rr_biome_id_hell_creek,
     rr_biome_id_garden,
     rr_biome_id_beehive,
+    rr_biome_id_ocean,
+    rr_biome_id_ocean_cave,
     rr_biome_id_max
 };
 
@@ -334,7 +336,9 @@ struct rr_maze_declaration
 // RR_DECLARE_MAZE(HELL_CREEK, 54)
 RR_DECLARE_MAZE(HELL_CREEK, 80)
 RR_DECLARE_MAZE(GARDEN, 80)
+RR_DECLARE_MAZE(OCEAN, 80)
 RR_DECLARE_MAZE(BURROW, 4)
+RR_DECLARE_MAZE(OCEAN_CAVE, 20)
 
 extern struct rr_maze_declaration RR_MAZES[rr_biome_id_max];
 extern uint8_t RR_GLOBAL_BIOME;

@@ -707,7 +707,9 @@ void rr_static_data_init()
     init_game_coefficients();
     init(HELL_CREEK);
     init(GARDEN);
+    init(OCEAN);
     init(BURROW);
+    init(OCEAN_CAVE);
 #ifdef RR_SERVER
     print_chances(1);  // c
     print_chances(4);  // C
@@ -1037,6 +1039,60 @@ RR_DEFINE_MAZE(GARDEN, 80) = {
 {_,_,_,_,_,_,_,_,_,_,_,_,_,x,M,M,M,M,M,M,M,M,m,m,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_},
 {_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,M,M,M,M,M,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_}
 };
+RR_DEFINE_MAZE(OCEAN, 80) = {
+{M,M,M,M,M,M,M,x,x,x,x,x,M,M,M,M,M,M,M,M,M,M,M,M,M,M,M,M,M,M,x,x,x,x,x,x,x,x,x,x},
+{M,M,M,_,_,_,_,_,x,x,x,x,x,M,M,M,M,M,M,M,M,M,M,M,M,M,M,M,M,M,x,x,x,x,x,x,x,x,x,x},
+{M,_,_,_,_,_,_,_,_,_,x,x,x,_,_,_,_,_,_,_,m,m,m,M,M,M,M,M,M,M,M,x,x,x,x,x,x,x,x,x},
+{M,_,M,M,M,M,M,_,_,_,_,_,_,_,_,m,m,m,m,m,m,m,m,m,m,m,M,M,M,M,M,M,x,x,x,_,_,_,_,x},
+{M,M,M,M,M,M,M,m,_,_,_,_,_,_,_,m,m,m,m,m,m,m,m,m,m,m,m,M,M,M,M,M,_,_,_,_,_,_,X,X},
+{M,M,M,M,m,m,m,m,m,_,_,_,_,L,L,L,L,L,L,L,m,m,m,m,m,m,m,m,M,M,M,_,_,_,_,_,_,X,X,X},
+{m,m,m,m,m,m,m,m,_,_,_,L,L,L,L,L,L,L,L,L,L,L,L,L,m,m,m,m,M,M,M,_,x,x,x,_,_,_,X,X},
+{m,m,m,m,m,m,m,_,_,_,L,L,L,L,L,L,L,L,L,L,L,L,L,L,L,m,m,m,M,M,_,_,x,x,x,x,_,_,X,X},
+{m,m,m,m,m,_,_,_,l,l,l,l,l,l,l,l,l,l,l,l,l,l,L,L,L,m,m,m,M,M,x,x,x,x,x,x,X,X,X,X},
+{m,m,L,L,L,L,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,L,L,m,m,M,M,M,x,x,x,x,x,X,X,X,X,X},
+{m,m,L,L,L,L,L,L,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,_,L,m,m,M,M,M,x,x,_,_,_,_,X,X,X,X},
+{m,m,m,L,L,L,L,L,l,l,_,l,l,l,l,l,l,l,E,E,E,E,_,_,_,_,m,M,M,M,_,_,_,_,a,_,_,X,X,X},
+{m,m,m,m,m,L,L,L,l,_,_,l,l,l,l,E,E,E,E,E,E,E,e,_,_,_,_,M,M,M,_,a,a,a,a,a,_,X,X,X},
+{m,m,m,m,m,m,L,_,_,_,_,l,l,l,E,E,E,E,E,E,E,e,e,e,_,_,_,_,_,_,_,a,a,a,a,_,_,_,X,X},
+{m,m,m,m,m,m,_,_,_,_,E,E,E,E,E,E,E,e,e,e,e,e,e,e,e,e,_,_,_,_,_,a,a,a,a,a,a,a,X,X},
+{M,m,m,m,m,_,_,_,_,E,E,E,E,E,E,E,e,e,e,e,e,e,e,e,e,e,_,_,_,_,_,A,A,a,a,_,_,_,_,_},
+{M,M,M,m,_,_,_,_,E,E,E,E,E,E,E,e,e,e,e,e,e,e,e,e,e,e,e,e,_,_,_,_,A,A,A,A,A,_,_,_},
+{M,M,M,_,_,_,E,E,E,E,E,E,E,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,R,_,_,_,A,A,A,A,A,_,_,_},
+{M,M,_,_,_,_,E,E,E,E,E,E,e,e,e,e,e,R,R,R,R,R,R,R,R,R,R,R,R,R,R,_,_,A,A,t,t,_,_,_},
+{M,M,_,_,_,E,E,E,E,E,e,e,e,e,e,e,R,R,R,R,R,R,R,R,R,R,R,R,R,R,R,_,_,_,t,t,t,t,_,_},
+{M,M,_,_,_,E,E,E,E,E,e,e,e,e,e,R,R,R,R,R,R,R,r,r,r,r,r,r,r,r,r,_,_,_,t,t,t,t,_,_},
+{x,x,_,_,l,l,E,E,E,e,e,e,e,e,e,R,R,R,R,r,r,r,r,r,r,r,r,r,r,r,r,_,_,_,_,t,t,t,_,_},
+{x,x,_,_,l,l,E,E,E,e,e,e,e,e,R,R,R,R,r,r,r,r,r,r,r,r,r,r,r,r,r,_,_,_,_,T,T,_,_,_},
+{x,x,_,_,l,l,E,E,E,E,E,E,_,_,_,R,R,R,r,r,r,r,r,U,U,U,U,U,U,U,U,U,_,_,_,T,T,_,_,_},
+{x,x,_,_,l,l,E,E,E,E,_,_,_,_,R,R,R,r,r,r,r,r,U,U,U,U,U,U,U,U,U,U,_,_,_,T,T,_,_,s},
+{M,M,_,_,l,l,l,l,l,_,_,_,_,_,_,R,_,_,r,r,r,U,U,U,u,u,u,u,u,u,U,U,U,_,_,T,_,_,_,s},
+{M,M,_,_,l,l,l,l,l,l,l,_,_,_,_,_,_,_,r,r,r,U,U,u,u,u,u,u,u,u,u,U,_,_,_,T,T,_,s,s},
+{M,M,_,_,l,l,l,l,l,l,l,l,_,_,_,_,_,_,_,r,r,_,_,u,u,u,u,u,u,u,u,_,_,_,T,T,T,s,s,s},
+{M,M,_,_,l,l,l,l,l,l,E,E,E,E,E,_,_,_,_,r,r,_,_,u,u,C,C,C,C,u,u,_,_,_,s,s,s,s,s,s},
+{M,M,_,_,l,l,l,l,E,E,E,E,E,e,e,e,R,R,R,R,R,_,_,u,C,C,C,C,C,C,C,_,_,s,s,s,s,s,s,s},
+{M,M,_,_,l,l,l,E,E,E,E,E,e,e,e,e,e,R,R,R,R,_,_,C,C,C,c,c,c,C,_,_,_,s,s,s,s,s,s,s},
+{M,M,_,_,_,E,E,E,E,E,e,e,e,e,e,e,e,e,e,R,R,_,_,_,c,c,c,c,c,_,_,_,S,S,S,S,S,S,S,S},
+{m,m,m,_,_,E,E,E,E,e,e,e,e,e,e,e,e,e,e,e,e,e,_,_,_,c,c,c,_,_,_,S,S,S,S,S,_,_,S,S},
+{m,m,m,_,_,_,E,E,E,e,e,e,e,e,e,E,E,e,e,e,e,e,_,_,_,_,_,_,_,_,S,S,S,_,_,S,S,_,_,S},
+{m,m,m,m,_,_,_,_,_,_,_,_,_,_,E,E,E,E,E,e,e,e,e,_,_,_,_,_,o,o,o,S,_,_,_,S,S,_,_,S},
+{_,m,m,m,m,m,m,m,_,_,_,_,_,_,_,_,E,E,E,E,E,E,E,E,E,_,_,_,o,o,o,_,_,o,o,o,o,o,_,S},
+{_,m,m,m,m,m,m,m,m,m,L,L,_,_,_,_,_,_,_,_,_,E,E,E,E,l,l,_,_,o,o,_,o,o,o,o,o,o,_,o},
+{_,_,m,m,m,m,m,m,m,L,L,L,L,L,_,L,_,_,_,_,_,_,_,E,E,l,l,l,_,_,_,_,O,O,O,o,o,_,_,o},
+{_,_,_,_,m,m,L,L,L,L,L,L,L,L,L,L,l,l,l,l,l,l,_,l,l,l,l,l,l,l,_,_,_,O,O,O,O,_,_,o},
+{_,_,_,_,_,_,_,L,L,L,L,L,L,L,L,L,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,_,_,_,O,O,_,_,o,o}
+};
+RR_DEFINE_MAZE(OCEAN_CAVE, 20) = {
+    {1,1,1,1,1,1,1,1,_,_},
+    {1,1,_,_,_,_,1,1,1,_},
+    {1,_,_,1,1,_,_,1,1,1},
+    {1,1,1,1,1,1,_,_,_,1},
+    {1,1,_,_,1,_,_,1,_,1},
+    {1,_,_,1,1,_,1,1,_,1},
+    {1,_,1,1,_,_,1,_,_,1},
+    {1,_,_,_,_,1,1,_,1,1},
+    {1,1,1,1,1,1,_,_,1,1},
+    {_,_,1,1,1,1,1,1,1,_}
+};
 // clang-format on
 RR_DEFINE_MAZE(BURROW, 4) = {{1, 1}, {0, 1}};
 
@@ -1087,6 +1143,7 @@ struct rr_maze_declaration RR_MAZES[rr_biome_id_max] = {
         {17, 34, 4, 2, 18, 34, 120}
     }},
     {MAZE_ENTRY(BURROW, 512), 0},
+    {MAZE_ENTRY(OCEAN, 1024), 0},
 };
 
 uint8_t RR_GLOBAL_BIOME = rr_biome_id_hell_creek;
