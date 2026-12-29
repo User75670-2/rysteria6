@@ -63,6 +63,7 @@ void rr_component_petal_render(EntityIdx entity, struct rr_game *game,
             if (petal->id == rr_petal_id_magnet ||
                 petal->id == rr_petal_id_crest ||
                 petal->id == rr_petal_id_bubble ||
+                petal->id == rr_petal_id_bubble_classic ||
                 petal->id == rr_petal_id_meteor)
                 pos_offset = physical->radius * rr_frand();
         }

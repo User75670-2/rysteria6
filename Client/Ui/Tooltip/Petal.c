@@ -56,6 +56,7 @@ static void get_cooldown(struct rr_ui_element *this, struct rr_game *game)
     uint8_t id = tooltip_data->id;
     uint8_t rarity = tooltip_data->rarity;
     char *cd = data->text;
+    float cooldown = rr_petal_get_cooldown(id, rarity);
     float reload_speed = 1;
     if (tooltip_data->pos != 255)
     {
@@ -81,24 +82,26 @@ static void get_cooldown(struct rr_ui_element *this, struct rr_game *game)
             }
         }
     }
-    if (RR_PETAL_DATA[id].cooldown == 0)
+    if (cooldown == 0)
         cd[0] = 0;
+    else if (id == rr_petal_id_bubble)
+        sprintf(cd, "↻ %.1fs", cooldown * 0.04f / reload_speed);
     else if (id == rr_petal_id_seed)
         sprintf(cd, "↻ %.1f + %.1f + %.1fs",
-                (RR_PETAL_DATA[id].cooldown * 2 / 5) * 0.1 / reload_speed,
+                (cooldown * 2 / 5) * 0.1 / reload_speed,
                 (RR_PETAL_DATA[id].secondary_cooldown * 2 / 5) * 0.1,
                 RR_PETAL_RARITY_SCALE[rarity].seed_cooldown);
     else if (id == rr_petal_id_nest)
         sprintf(cd, "↻ %.1f + %.1f + %.1fs",
-                (RR_PETAL_DATA[id].cooldown * 2 / 5) * 0.1 / reload_speed,
+                (cooldown * 2 / 5) * 0.1 / reload_speed,
                 (RR_PETAL_DATA[id].secondary_cooldown * 2 / 5) * 0.1, 5.0);
     else if (RR_PETAL_DATA[id].secondary_cooldown > 0)
         sprintf(cd, "↻ %.1f + %.1fs",
-                (RR_PETAL_DATA[id].cooldown * 2 / 5) * 0.1 / reload_speed,
+                (cooldown * 2 / 5) * 0.1 / reload_speed,
                 (RR_PETAL_DATA[id].secondary_cooldown * 2 / 5) * 0.1);
     else
         sprintf(cd, "↻ %.1fs",
-                (RR_PETAL_DATA[id].cooldown * 2 / 5) * 0.1 / reload_speed);
+                (cooldown * 2 / 5) * 0.1 / reload_speed);
 }
 
 static void get_count(struct rr_ui_element *this, struct rr_game *game)
@@ -213,7 +216,8 @@ struct rr_ui_element *rr_ui_petal_tooltip_init(uint8_t id, uint8_t rarity)
                                   rr_ui_text_init(hp, 12, 0xffffffff), NULL),
                               -1, 0));
     if (id != rr_petal_id_crest &&
-        id != rr_petal_id_third_eye && id != rr_petal_id_meat)
+        id != rr_petal_id_third_eye && id != rr_petal_id_meat &&
+        id != rr_petal_id_bubble)
         rr_ui_container_add_element(
             this,
             rr_ui_set_justify(rr_ui_h_container_init(
@@ -829,7 +833,7 @@ struct rr_ui_element *rr_ui_petal_tooltip_init(uint8_t id, uint8_t rarity)
                               RR_RARITY_COLORS[rarity]), NULL),
                       -1, 0));
     }
-    else if (id == rr_petal_id_bubble)
+    else if (id == rr_petal_id_bubble_classic)
     {
         char *extra = malloc((sizeof *extra) * 16);
         sprintf(extra, "%.0f", 30.0f * (rarity + 1));

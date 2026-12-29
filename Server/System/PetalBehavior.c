@@ -181,7 +181,8 @@ static void system_petal_detach(struct rr_simulation *simulation,
     struct rr_component_player_info_petal *ppetal =
         &player_info->slots[outer_pos].petals[inner_pos];
     ppetal->entity_hash = RR_NULL_ENTITY;
-    ppetal->cooldown_ticks = petal_data->cooldown;
+    ppetal->cooldown_ticks =
+        rr_petal_get_cooldown(petal_data->id, petal->rarity);
 }
 
 static uint8_t is_close_enough_to_parent(struct rr_simulation *simulation,
@@ -521,24 +522,35 @@ static void system_flower_petal_movement_logic(
             break;
         }
         case rr_petal_id_bubble:
+        case rr_petal_id_bubble_classic:
         {
             if ((player_info->input & 2) == 0)
                 break;
             struct rr_vector accel = {player_info->client->player_accel_x,
                                       player_info->client->player_accel_y};
-            if (accel.x || accel.y)
+            if (petal->id == rr_petal_id_bubble || accel.x || accel.y)
             {
                 rr_simulation_request_entity_deletion(simulation, id);
                 if (flower_physical->bubbling_to_death)
                     break;
-                if (flower_physical->bubbling)
+                if (petal->id == rr_petal_id_bubble)
+                {
+                    accel.x = flower_physical->x - physical->x;
+                    accel.y = flower_physical->y - physical->y;
+                }
+                if (petal->id == rr_petal_id_bubble_classic &&
+                    flower_physical->bubbling)
                     flower_physical->bubbling_to_death = 1;
                 flower_physical->bubbling = 1;
+                if (petal->id == rr_petal_id_bubble_classic)
+                    flower_physical->bubbling_classic = 1;
                 if (flower_physical->bubbling_to_death)
                 {
                     rr_vector_set_magnitude(&accel, RR_PLAYER_SPEED * 100);
                     flower_physical->friction = 1;
                 }
+                else if (petal->id == rr_petal_id_bubble)
+                    rr_vector_set_magnitude(&accel, 60);
                 else
                     rr_vector_set_magnitude(&accel, 30 * (petal->rarity + 1));
                 rr_vector_add(&flower_physical->acceleration, &accel);
@@ -1047,6 +1059,7 @@ static void rr_system_petal_reload_foreach_function(EntityIdx id,
         struct rr_component_player_info_petal_slot *slot =
             &player_info->slots[outer];
         struct rr_petal_data const *data = &RR_PETAL_DATA[slot->id];
+        float cooldown = rr_petal_get_cooldown(slot->id, slot->rarity);
         uint8_t max_cd = 0;
         uint8_t min_hp = 255;
         slot->count = slot->id == rr_petal_id_peas
@@ -1063,18 +1076,18 @@ static void rr_system_petal_reload_foreach_function(EntityIdx id,
                 !rr_simulation_entity_alive(simulation, p_petal->entity_hash))
             {
                 p_petal->entity_hash = RR_NULL_ENTITY;
-                p_petal->cooldown_ticks = data->cooldown;
+                p_petal->cooldown_ticks = cooldown;
             }
             if (p_petal->entity_hash == RR_NULL_ENTITY)
             {
-                if (slot->id == rr_petal_id_bubble && has_bubble)
+                if (slot->id == rr_petal_id_bubble_classic && has_bubble)
                 {
-                    p_petal->cooldown_ticks = data->cooldown;
+                    p_petal->cooldown_ticks = cooldown;
                     if (--clump_count == 0)
                         --rotation_pos;
                 }
                 float cd = rr_fclamp(
-                    255.0f * p_petal->cooldown_ticks / data->cooldown, 0, 255);
+                    255.0f * p_petal->cooldown_ticks / cooldown, 0, 255);
                 if (cd > max_cd)
                     max_cd = cd;
                 p_petal->cooldown_ticks -= player_info->modifiers.reload_speed;
@@ -1111,7 +1124,7 @@ static void rr_system_petal_reload_foreach_function(EntityIdx id,
                     min_hp = hp;
                 if (rr_simulation_get_physical(simulation, p_petal->entity_hash)
                         ->arena != player_info->arena ||
-                    (slot->id == rr_petal_id_bubble && has_bubble))
+                    (slot->id == rr_petal_id_bubble_classic && has_bubble))
                 {
                     rr_simulation_request_entity_deletion(simulation,
                                                           p_petal->entity_hash);
@@ -1165,7 +1178,8 @@ static void rr_system_petal_reload_foreach_function(EntityIdx id,
                     rotation_pos - 1, outer, inner, data);
             }
         }
-        if (slot->id == rr_petal_id_bubble)
+        if (slot->id == rr_petal_id_bubble ||
+            slot->id == rr_petal_id_bubble_classic)
             has_bubble = 1;
         rr_component_player_info_set_slot_cd(player_info, outer, max_cd);
         rr_component_player_info_set_slot_hp(player_info, outer, min_hp);

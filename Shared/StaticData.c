@@ -18,6 +18,8 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include <Shared/Utilities.h>
 
@@ -98,7 +100,7 @@ struct rr_petal_data RR_PETAL_DATA[rr_petal_id_max] = {
     {rr_petal_id_nest,           rr_rarity_id_rare,      defensive,  5.0f,  25.0f,   0.0f, 250,  13, {1,1,1,1,1,1,1,1,1,1,1}},
     {rr_petal_id_fireball,       rr_rarity_id_common,    offensive,260.0f,   1.0f,   0.0f, 600,   0, {1,1,1,1,1,1,1,1,1,1,1}},
     {rr_petal_id_meat,           rr_rarity_id_common,    offensive,  0.0f,1600.0f,   0.0f, 188,  13, {1,1,1,1,1,1,1,1,1,1,1}},
-    {rr_petal_id_bubble,         rr_rarity_id_common,    defensive,  1.0f,  25.0f,   0.0f, 150,   3, {1,1,1,1,1,1,1,1,1,1,1}},
+    {rr_petal_id_bubble,         rr_rarity_id_common,    defensive,  0.0f,     1.0f,   0.0f,  50,   3, {1,1,1,1,1,1,1,1,2,2,3}},
     {rr_petal_id_meteor,         rr_rarity_id_unusual,   defensive,  0.0f,   0.0f,   0.0f,  75,   0, {1,1,1,1,1,1,1,1,1,1,1}},
     {rr_petal_id_mandible,       rr_rarity_id_common,    offensive,  5.0f,  10.0f,   0.0f,  75,   0, {1,1,1,1,1,1,1,1,1,1,1}},
     {rr_petal_id_wax,            rr_rarity_id_unusual,   offensive, 10.0f,  10.0f,  10.0f,  38,   0, {2,2,2,2,2,2,2,2,3,3,4}},
@@ -115,6 +117,7 @@ struct rr_petal_data RR_PETAL_DATA[rr_petal_id_max] = {
     {rr_petal_id_permastun_dev,  rr_rarity_id_common,    defensive,  0.0f,  1000000000.0f,0.0f,0.0,0,{1,1,1,1,1,1,1,1,1,1,1}},
     {rr_petal_id_superfling,     rr_rarity_id_common,    defensive,  0.0f,  1000000000.0f,0.0f,0.0,0,{1,1,1,1,1,1,1,1,1,1,1}},
     {rr_petal_id_hcenti_egg,     rr_rarity_id_common,    defensive,  1.0f,  75.0f,  10.0f,  25, 100, {3,3,2,2,2,1,1,1,1,1,1}},
+    {rr_petal_id_bubble_classic, rr_rarity_id_common,    defensive,  1.0f,  25.0f,   0.0f, 150,   3, {1,1,1,1,1,1,1,1,1,1,1}},
 };
 char const *RR_PETAL_NAMES[rr_petal_id_max] = {
     "Secret",   "Petal",     "Pellet",    "Fossil", "Stinger",  "Berry",   "Shell",
@@ -125,7 +128,8 @@ char const *RR_PETAL_NAMES[rr_petal_id_max] = {
     "Bone",     "Web",       "Seed",      "Gravel", "Club",     "Crest",   "Droplet",
     "Beak",     "Lightning", "Third Eye", "Nest",   "Fireball", "Meat",    "Bubble",
     "Meteor",   "Mandible",  "Wax",       "Sand",   "Mint",
-    "Permastun", "Rice", "Missile", "Golden Leaf", "Stick", "Hornet Missile", "Obliterator", "OP Egg", "Permastun Dev", "Superfling", "Centi Egg", 
+    "Permastun", "Rice", "Missile", "Golden Leaf", "Stick", "Hornet Missile", "Obliterator", "OP Egg", "Permastun Dev", "Superfling", "Centi Egg",
+    "Bubble (Classic)",
 };
 char const *RR_PETAL_DESCRIPTIONS[rr_petal_id_max] = {
     0,
@@ -174,7 +178,7 @@ char const *RR_PETAL_DESCRIPTIONS[rr_petal_id_max] = {
     "Home sweet home",
     "Nice ball bro",
     "Meat meta",
-    "Pop and you're gone. Does not stack",
+    "Physics are for the weak.",
     "Spawns a pet meteor to protect you",
     "Does more damage if target hp is below 50%",
     "Made by the bees",
@@ -193,6 +197,7 @@ char const *RR_PETAL_DESCRIPTIONS[rr_petal_id_max] = {
     "Permanently stuns enemies. Dev-only petal.",
     "Flings enemies very far away. Dev-only petal.",
     "Dev only. Buggy. Spawns a pet house centipede to protect you",
+    "Pop and you're gone. Does not stack",
 };
 
 struct rr_mob_data RR_MOB_DATA[rr_mob_id_max] = {
@@ -602,16 +607,106 @@ static double get_prd_base(double p)
     return Cmid;
 }
 
+static struct rr_petal_base_stat_scale
+    petal_scales[rr_petal_id_max][rr_rarity_id_max];
+static uint8_t petal_scales_initialized;
+
+static void petal_scales_init(void)
+{
+    if (petal_scales_initialized)
+        return;
+
+    for (uint32_t id = 0; id < rr_petal_id_max; ++id)
+    {
+        for (uint32_t rarity = 0; rarity < rr_rarity_id_max; ++rarity)
+            petal_scales[id][rarity] = RR_PETAL_DATA[id].scale[rarity];
+        RR_PETAL_DATA[id].scale = petal_scales[id];
+    }
+    petal_scales_initialized = 1;
+}
+
+static float *petal_scale_stat(uint8_t id, uint32_t rarity,
+                               char const *stat)
+{
+    if (strcmp(stat, "health") == 0)
+        return &petal_scales[id][rarity].health;
+    if (strcmp(stat, "damage") == 0)
+        return &petal_scales[id][rarity].damage;
+    fprintf(stderr, "unknown petal scale stat: %s\n", stat);
+    abort();
+}
+
+static void lock_scale_value(uint8_t id, char const *stat, double value)
+{
+    if (id >= rr_petal_id_max || stat == NULL)
+    {
+        fputs("invalid petal scale lock\n", stderr);
+        abort();
+    }
+    for (uint32_t rarity = 0; rarity < rr_rarity_id_max; ++rarity)
+        *petal_scale_stat(id, rarity, stat) = value;
+}
+
+static void lock_scale_rarity(uint8_t id, char const *stat,
+                              char const *rarity_name)
+{
+    if (id >= rr_petal_id_max || stat == NULL || rarity_name == NULL ||
+        strncmp(rarity_name, "rarity", 6) != 0 || rarity_name[6] == '\0')
+    {
+        fputs("invalid petal rarity scale lock\n", stderr);
+        abort();
+    }
+
+    uint32_t rarity = 0;
+    for (char const *digit = rarity_name + 6; *digit; ++digit)
+    {
+        if (*digit < '0' || *digit > '9')
+        {
+            fputs("invalid petal rarity scale lock\n", stderr);
+            abort();
+        }
+        uint32_t value = (uint32_t)(*digit - '0');
+        if (value >= rr_rarity_id_max ||
+            rarity > (rr_rarity_id_max - 1 - value) / 10)
+        {
+            fputs("petal rarity scale lock is out of range\n", stderr);
+            abort();
+        }
+        rarity = rarity * 10 + value;
+    }
+    lock_scale_value(id, stat, *petal_scale_stat(id, rarity, stat));
+}
+
+#define lock(ID, STAT, VALUE)                                                  \
+    _Generic((VALUE), char *: lock_scale_rarity,                               \
+             const char *: lock_scale_rarity,                                  \
+             default: lock_scale_value)(ID, STAT, VALUE)
+
 #define init(MAZE)                                                             \
     init_maze(sizeof(RR_MAZE_##MAZE[0]) / sizeof(struct rr_maze_grid),         \
               &RR_MAZE_TEMPLATE_##MAZE[0][0], &RR_MAZE_##MAZE[0][0]);
 
+float rr_petal_get_cooldown(uint8_t id, uint8_t rarity)
+{
+    if (id == rr_petal_id_bubble)
+    {
+        float primary = fmaxf(0.0f, 2.0f - 0.25f * rarity);
+        float secondary = fmaxf(0.1f, 0.7f - 0.1f * rarity);
+        return (primary + secondary) *
+               RR_PETAL_DATA[id].count[rarity] * 25.0f;
+    }
+    return RR_PETAL_DATA[id].cooldown;
+}
+
 void rr_static_data_init()
 {
+    petal_scales_init();
+    lock(rr_petal_id_bubble, "health", "rarity0");
     for (uint32_t r = 0; r < rr_rarity_id_max - 1; ++r)
         RR_CRAFT_CHANCES[r] = get_prd_base(RR_BASE_CRAFT_CHANCES[r]);
     init_game_coefficients();
     init(HELL_CREEK);
+    init(GARDEN);
     init(BURROW);
 #ifdef RR_SERVER
     print_chances(1);  // c
@@ -898,47 +993,49 @@ RR_DEFINE_MAZE(HELL_CREEK, 80) = {
     {c,_,C,u,u,_,_,U,U,_,r,r,_,E,_,_,e,e,_,e,e,E,E,E,_,_,E,l,l,l,l,l,l,_,m,_,_,_,_,m},
     {C,C,C,C,u,_,U,U,r,r,r,r,_,E,E,e,e,e,e,e,_,_,_,_,_,l,l,l,l,l,l,l,l,_,m,m,m,m,m,m}
     
-
-//     {_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,A,A,A,A,A,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_},
-//     {_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,A,A,A,A,A,A,a,a,_,_,_,_,_,_,_,_,_,_,_,_,_,_},
-//     {_,_,_,_,_,_,_,_,_,_,_,_,_,m,m,m,_,_,t,t,A,A,A,A,a,a,a,a,_,_,_,_,_,_,_,_,_,_,_,_},
-//     {_,_,_,_,_,_,_,_,_,_,_,m,m,m,_,_,_,t,t,t,A,A,A,_,a,a,a,a,a,a,_,_,_,_,_,_,_,_,_,_},
-//     {_,_,_,_,_,_,_,_,_,L,L,m,m,_,_,_,t,t,t,t,A,A,A,_,a,a,a,a,a,a,a,_,_,_,_,_,_,_,_,_},
-//     {_,_,_,_,_,_,_,_,L,L,L,L,_,_,_,t,t,t,_,_,A,A,_,_,a,a,a,a,a,a,a,_,_,_,_,_,_,_,_,_},
-//     {_,_,_,_,_,_,_,L,L,L,_,_,_,_,_,t,t,t,_,_,_,_,_,_,a,a,a,_,a,a,a,A,_,_,_,_,_,_,_,_},
-//     {_,_,_,_,_,_,l,l,l,_,_,_,_,_,_,T,T,T,T,_,_,_,_,X,X,X,_,_,_,A,A,A,_,A,_,_,_,_,_,_},
-//     {_,_,_,_,_,_,l,l,_,_,E,E,E,_,_,_,T,T,T,_,_,X,X,X,X,_,_,_,_,_,A,A,_,A,_,_,_,_,_,_},
-//     {_,_,_,_,_,l,l,l,E,E,E,E,E,E,_,_,_,_,_,_,_,X,X,_,_,_,x,x,_,_,_,A,_,A,A,A,_,_,_,_},
-//     {_,_,_,_,_,l,l,l,l,_,_,_,E,e,e,_,_,_,_,_,X,X,X,X,_,x,x,x,M,_,_,A,A,A,A,A,A,_,_,_},
-//     {_,_,_,_,L,l,l,_,_,_,_,_,_,e,e,e,e,e,_,_,X,X,X,X,x,x,x,x,M,M,_,A,A,A,t,t,t,_,_,_},
-//     {_,_,_,L,L,_,_,_,_,_,e,e,_,e,e,e,e,e,R,_,_,X,X,x,x,x,_,_,M,M,_,t,t,t,t,t,t,t,_,_},
-//     {_,_,_,_,_,_,_,E,E,E,e,e,e,e,e,e,R,R,R,_,_,_,x,x,x,_,_,_,M,M,_,t,t,_,_,t,t,t,_,_},
-//     {_,_,_,_,l,E,E,E,E,E,E,e,_,_,_,_,R,R,R,R,_,_,x,x,_,_,_,_,M,M,_,t,t,_,_,_,T,T,_,_},
-//     {_,_,_,l,l,l,E,E,E,E,_,_,_,_,r,r,R,R,R,R,_,_,_,_,_,_,_,M,M,_,_,t,t,_,_,_,T,T,T,_},
-//     {_,l,l,l,l,l,l,E,_,_,_,_,_,r,r,r,r,R,R,R,R,_,_,_,_,M,M,M,_,_,_,T,T,T,_,_,T,T,T,_},
-//     {l,l,l,l,l,l,l,_,_,U,U,r,r,r,r,_,_,_,_,R,e,e,e,_,_,M,M,M,_,_,_,T,T,T,_,_,_,T,T,T},
-//     {l,_,L,L,L,l,l,_,_,U,U,_,_,_,_,_,_,U,_,_,e,e,e,_,_,m,m,m,m,_,_,_,T,T,T,_,_,T,T,T},
-//     {L,_,_,L,L,_,l,_,U,U,_,_,u,U,U,U,U,U,r,_,_,E,_,_,m,m,m,m,m,_,_,_,T,T,T,_,_,s,s,s},
-//     {L,L,_,_,_,_,l,_,U,U,_,_,u,_,_,_,_,U,r,r,_,_,_,_,m,m,m,m,m,m,_,_,_,T,T,_,_,s,s,s},
-//     {_,m,m,_,_,L,L,_,_,u,_,u,u,_,u,u,_,_,_,r,r,_,_,m,m,m,m,m,m,m,m,_,_,s,s,_,_,s,s,_},
-//     {_,_,_,_,_,_,L,m,_,u,u,u,u,_,u,u,C,_,_,_,r,_,_,m,m,m,m,_,_,m,m,m,_,s,s,_,_,s,s,_},
-//     {_,a,a,a,a,_,_,m,_,_,_,_,u,u,u,C,C,C,_,_,r,_,_,_,_,L,L,_,_,_,m,m,_,s,s,_,s,s,_,_},
-//     {_,a,a,a,a,a,_,_,_,e,e,_,_,_,C,C,C,c,c,_,r,_,_,l,_,L,L,L,_,_,m,_,_,s,s,s,s,s,_,_},
-//     {_,_,X,X,X,X,X,_,e,e,e,e,_,_,_,_,c,c,_,_,R,_,l,l,_,L,L,L,L,_,_,_,S,S,S,S,S,S,_,_},
-//     {_,_,X,X,X,X,X,_,_,e,_,e,e,e,_,_,_,_,_,R,R,_,l,l,l,L,L,L,L,_,_,_,S,S,_,S,S,_,_,_},
-//     {_,_,X,X,X,X,X,_,_,e,_,_,_,e,R,R,R,R,R,R,_,_,l,l,l,l,L,L,L,L,_,S,S,_,_,S,S,_,_,_},
-//     {_,_,_,X,X,X,X,X,_,e,e,_,_,_,_,_,R,R,_,_,_,_,l,l,l,l,L,L,L,L,_,S,S,_,_,S,S,_,_,_},
-//     {_,_,_,_,X,X,X,X,_,_,e,E,E,E,E,_,_,_,_,_,l,l,l,_,_,_,L,L,L,L,_,S,_,_,S,S,_,_,_,_},
-//     {_,_,_,_,_,X,X,X,X,_,_,_,E,E,E,E,E,E,E,E,l,_,_,_,_,L,L,L,L,_,_,o,_,_,S,_,_,_,_,_},
-//     {_,_,_,_,_,X,X,X,x,x,_,_,_,_,_,E,E,E,E,E,_,_,_,m,m,m,m,m,_,_,o,o,_,o,S,_,_,_,_,_},
-//     {_,_,_,_,_,_,X,X,x,x,x,x,_,_,_,_,_,_,_,_,_,_,m,m,m,_,m,m,_,_,o,o,o,o,_,_,_,_,_,_},
-//     {_,_,_,_,_,_,_,X,_,_,x,x,x,x,M,M,_,_,_,M,M,m,m,m,m,_,_,m,_,O,O,o,_,_,_,_,_,_,_,_},
-//     {_,_,_,_,_,_,_,_,_,x,x,x,x,x,M,M,M,M,M,M,M,m,m,m,m,_,_,_,_,O,O,_,_,_,_,_,_,_,_,_},
-//     {_,_,_,_,_,_,_,_,x,x,x,x,_,_,_,_,M,M,M,M,M,_,m,m,m,m,_,_,_,_,_,_,_,_,_,_,_,_,_,_},
-//     {_,_,_,_,_,_,_,_,_,x,x,x,x,_,_,_,_,_,_,_,_,_,m,m,m,m,m,m,_,_,_,_,_,_,_,_,_,_,_,_},
-//     {_,_,_,_,_,_,_,_,_,_,_,x,x,x,M,M,_,_,_,_,_,M,m,m,m,m,_,_,_,_,_,_,_,_,_,_,_,_,_,_},
-//     {_,_,_,_,_,_,_,_,_,_,_,_,_,x,M,M,M,M,M,M,M,M,m,m,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_},
-//     {_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,M,M,M,M,M,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_}
+};
+RR_DEFINE_MAZE(GARDEN, 80) = {
+// garden
+{_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,A,A,A,A,A,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_},
+{_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,A,A,A,A,A,A,a,a,_,_,_,_,_,_,_,_,_,_,_,_,_,_},
+{_,_,_,_,_,_,_,_,_,_,_,_,_,m,m,m,_,_,t,t,A,A,A,A,a,a,a,a,_,_,_,_,_,_,_,_,_,_,_,_},
+{_,_,_,_,_,_,_,_,_,_,_,m,m,m,_,_,_,t,t,t,A,A,A,_,a,a,a,a,a,a,_,_,_,_,_,_,_,_,_,_},
+{_,_,_,_,_,_,_,_,_,L,L,m,m,_,_,_,t,t,t,t,A,A,A,_,a,a,a,a,a,a,a,_,_,_,_,_,_,_,_,_},
+{_,_,_,_,_,_,_,_,L,L,L,L,_,_,_,t,t,t,_,_,A,A,_,_,a,a,a,a,a,a,a,_,_,_,_,_,_,_,_,_},
+{_,_,_,_,_,_,_,L,L,L,_,_,_,_,_,t,t,t,_,_,_,_,_,_,a,a,a,_,a,a,a,A,_,_,_,_,_,_,_,_},
+{_,_,_,_,_,_,l,l,l,_,_,_,_,_,_,T,T,T,T,_,_,_,_,X,X,X,_,_,_,A,A,A,_,A,_,_,_,_,_,_},
+{_,_,_,_,_,_,l,l,_,_,E,E,E,_,_,_,T,T,T,_,_,X,X,X,X,_,_,_,_,_,A,A,_,A,_,_,_,_,_,_},
+{_,_,_,_,_,l,l,l,E,E,E,E,E,E,_,_,_,_,_,_,_,X,X,_,_,_,x,x,_,_,_,A,_,A,A,A,_,_,_,_},
+{_,_,_,_,_,l,l,l,l,_,_,_,E,e,e,_,_,_,_,_,X,X,X,X,_,x,x,x,M,_,_,A,A,A,A,A,A,_,_,_},
+{_,_,_,_,L,l,l,_,_,_,_,_,_,e,e,e,e,e,_,_,X,X,X,X,x,x,x,x,M,M,_,A,A,A,t,t,t,_,_,_},
+{_,_,_,L,L,_,_,_,_,_,e,e,_,e,e,e,e,e,R,_,_,X,X,x,x,x,_,_,M,M,_,t,t,t,t,t,t,t,_,_},
+{_,_,_,_,_,_,_,E,E,E,e,e,e,e,e,e,R,R,R,_,_,_,x,x,x,_,_,_,M,M,_,t,t,_,_,t,t,t,_,_},
+{_,_,_,_,l,E,E,E,E,E,E,e,_,_,_,_,R,R,R,R,_,_,x,x,_,_,_,_,M,M,_,t,t,_,_,_,T,T,_,_},
+{_,_,_,l,l,l,E,E,E,E,_,_,_,_,r,r,R,R,R,R,_,_,_,_,_,_,_,M,M,_,_,t,t,_,_,_,T,T,T,_},
+{_,l,l,l,l,l,l,E,_,_,_,_,_,r,r,r,r,R,R,R,R,_,_,_,_,M,M,M,_,_,_,T,T,T,_,_,T,T,T,_},
+{l,l,l,l,l,l,l,_,_,U,U,r,r,r,r,_,_,_,_,R,e,e,e,_,_,M,M,M,_,_,_,T,T,T,_,_,_,T,T,T},
+{l,_,L,L,L,l,l,_,_,U,U,_,_,_,_,_,_,U,_,_,e,e,e,_,_,m,m,m,m,_,_,_,T,T,T,_,_,T,T,T},
+{L,_,_,L,L,_,l,_,U,U,_,_,u,U,U,U,U,U,r,_,_,E,_,_,m,m,m,m,m,_,_,_,T,T,T,_,_,s,s,s},
+{L,L,_,_,_,_,l,_,U,U,_,_,u,_,_,_,_,U,r,r,_,_,_,_,m,m,m,m,m,m,_,_,_,T,T,_,_,s,s,s},
+{_,m,m,_,_,L,L,_,_,u,_,u,u,_,u,u,_,_,_,r,r,_,_,m,m,m,m,m,m,m,m,_,_,s,s,_,_,s,s,_},
+{_,_,_,_,_,_,L,m,_,u,u,u,u,_,u,u,C,_,_,_,r,_,_,m,m,m,m,_,_,m,m,m,_,s,s,_,_,s,s,_},
+{_,a,a,a,a,_,_,m,_,_,_,_,u,u,u,C,C,C,_,_,r,_,_,_,_,L,L,_,_,_,m,m,_,s,s,_,s,s,_,_},
+{_,a,a,a,a,a,_,_,_,e,e,_,_,_,C,C,C,c,c,_,r,_,_,l,_,L,L,L,_,_,m,_,_,s,s,s,s,s,_,_},
+{_,_,X,X,X,X,X,_,e,e,e,e,_,_,_,_,c,c,_,_,R,_,l,l,_,L,L,L,L,_,_,_,S,S,S,S,S,S,_,_},
+{_,_,X,X,X,X,X,_,_,e,_,e,e,e,_,_,_,_,_,R,R,_,l,l,l,L,L,L,L,_,_,_,S,S,_,S,S,_,_,_},
+{_,_,X,X,X,X,X,_,_,e,_,_,_,e,R,R,R,R,R,R,_,_,l,l,l,l,L,L,L,L,_,S,S,_,_,S,S,_,_,_},
+{_,_,_,X,X,X,X,X,_,e,e,_,_,_,_,_,R,R,_,_,_,_,l,l,l,l,L,L,L,L,_,S,S,_,_,S,S,_,_,_},
+{_,_,_,_,X,X,X,X,_,_,e,E,E,E,E,_,_,_,_,_,l,l,l,_,_,_,L,L,L,L,_,S,_,_,S,S,_,_,_,_},
+{_,_,_,_,_,X,X,X,X,_,_,_,E,E,E,E,E,E,E,E,l,_,_,_,_,L,L,L,L,_,_,o,_,_,S,_,_,_,_,_},
+{_,_,_,_,_,X,X,X,x,x,_,_,_,_,_,E,E,E,E,E,_,_,_,m,m,m,m,m,_,_,o,o,_,o,S,_,_,_,_,_},
+{_,_,_,_,_,_,X,X,x,x,x,x,_,_,_,_,_,_,_,_,_,_,m,m,m,_,m,m,_,_,o,o,o,o,_,_,_,_,_,_},
+{_,_,_,_,_,_,_,X,_,_,x,x,x,x,M,M,_,_,_,M,M,m,m,m,m,_,_,m,_,O,O,o,_,_,_,_,_,_,_,_},
+{_,_,_,_,_,_,_,_,_,x,x,x,x,x,M,M,M,M,M,M,M,m,m,m,m,_,_,_,_,O,O,_,_,_,_,_,_,_,_,_},
+{_,_,_,_,_,_,_,_,x,x,x,x,_,_,_,_,M,M,M,M,M,_,m,m,m,m,_,_,_,_,_,_,_,_,_,_,_,_,_,_},
+{_,_,_,_,_,_,_,_,_,x,x,x,x,_,_,_,_,_,_,_,_,_,m,m,m,m,m,m,_,_,_,_,_,_,_,_,_,_,_,_},
+{_,_,_,_,_,_,_,_,_,_,_,x,x,x,M,M,_,_,_,_,_,M,m,m,m,m,_,_,_,_,_,_,_,_,_,_,_,_,_,_},
+{_,_,_,_,_,_,_,_,_,_,_,_,_,x,M,M,M,M,M,M,M,M,m,m,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_},
+{_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,M,M,M,M,M,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_}
 };
 // clang-format on
 RR_DEFINE_MAZE(BURROW, 4) = {{1, 1}, {0, 1}};
@@ -971,31 +1068,24 @@ struct rr_maze_declaration RR_MAZES[rr_biome_id_max] = {
         {37, 25, 3, 2, 38, 26, 120}, // 11
         {31, 19, 2, 2, 31, 19, 140} // 12
 
-        // // spawn garden
-        // {16, 24, 3, 2, 17, 24, 1},
-
-        // // garden
-        // {11, 21, 2, 2, 12, 22, 20},
-        // {11, 17, 3, 1, 12, 17, 40},
-        // {15, 11, 3, 4, 16, 12, 60},
-        // {6, 14, 2, 3, 6, 15, 80},
-        // {9, 8, 3, 2, 10, 9, 80},
-
-        // // garden 2
-        // {18, 19, 2, 2, 19, 20, 40},
-        // {16, 27, 2, 2, 16, 27, 60},
-        // {19, 29, 3, 2, 20, 29, 80},
-        // {25, 23, 3, 3, 26, 24, 100},
-        // {27, 14, 2, 3, 28, 15, 120},
-        // {20, 9, 4, 3, 21, 10, 140},
-        // {29, 7, 3, 3, 31, 8, 160},
-
-        // // garden 3
-        // {24, 30, 3, 3, 25, 31, 100},
-        // {17, 34, 4, 2, 18, 34, 120}
-
     }},
-    {MAZE_ENTRY(HELL_CREEK, 1024), 0},
+    {MAZE_ENTRY(GARDEN, 1024), 15, {
+        {16, 24, 3, 2, 17, 24, 1},
+        {11, 21, 2, 2, 12, 22, 20},
+        {11, 17, 3, 1, 12, 17, 40},
+        {15, 11, 3, 4, 16, 12, 60},
+        {6, 14, 2, 3, 6, 15, 80},
+        {9, 8, 3, 2, 10, 9, 80},
+        {18, 19, 2, 2, 19, 20, 40},
+        {16, 27, 2, 2, 16, 27, 60},
+        {19, 29, 3, 2, 20, 29, 80},
+        {25, 23, 3, 3, 26, 24, 100},
+        {27, 14, 2, 3, 28, 15, 120},
+        {20, 9, 4, 3, 21, 10, 140},
+        {29, 7, 3, 3, 31, 8, 160},
+        {24, 30, 3, 3, 25, 31, 100},
+        {17, 34, 4, 2, 18, 34, 120}
+    }},
     {MAZE_ENTRY(BURROW, 512), 0},
 };
 

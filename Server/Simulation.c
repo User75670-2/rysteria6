@@ -255,16 +255,7 @@ struct zone
     uint8_t (*spawn_func)();
 };
 
-#define ZONE_POSITION_COUNT 100
-static struct zone zone_positions[ZONE_POSITION_COUNT] = {
-
-    // garden zone
-
-    // {0, 0, 40, 40, garden_zone},
-
-
-    // hell creek
-
+static const struct zone hell_creek_zone_positions[] = {
     {2, 36, 2,  2, fern_tree_zone},
     {2, 27, 7,  3, pter_meteor_zone},
     {15,32, 3,  2, old_trex_anky_zone},
@@ -279,52 +270,57 @@ static struct zone zone_positions[ZONE_POSITION_COUNT] = {
     {26, 19, 2, 3, trice_quetz_fern},
     {0,  0, 4, 3, edmo_pecti_orni_zone},
     {25, 5, 2, 3, trex_trice_zone},
+};
 
-    // // {37, 4, 3,  2, trex_anky_zone},
-    // {10, 13, 3,  2, edmo_zone},
-    // // // // {19, 33, 5,  2, tree_zone},
-    // // // // {16, 35, 11, 4, tree_zone},
-    // {0, 6, 1,  2, trex_pecti_zone},
-    // // {3,  22,  3,  3, fern_pachy_zone},
-    // // // {7,  5,  4,  5, fern_pachy_zone},
-    // // // // {32, 9,  5,  2, anky_zone},
-    // // // // {10, 34, 3,  2, pachy_orni_zone},
-    // {8, 6, 2,  2, dako_orni_zone},
-    // {4, 11, 2,  2, pter_bee_zone},
-    // {23, 24, 3,  1, pachy_rex_tree_zone},
-    // // {37, 28, 3,  4, trex_dako_pter_zone},
-    // {5, 20, 6, 3, dako_spider_pecti_zone},
-
-    //     // garden
-
-    // {14, 21, 2, 2, tree_meteor_zone},
-    // {20, 17, 3, 3, hornet_tree_zone},
-    // {15, 30, 5, 2, spider_zone},
-    // {5, 21, 3, 3, hornet_trice_meteor_zone},
-    // {0, 19, 3, 3, hornet_trice_meteor_zone},
-    // {22, 24, 2, 2, ant_bee_zone},
-    // {30, 22, 2, 3, pecti_zone},
-    // {24, 35, 4, 3, spider_fern_ant_zone},
-    // {11, 36, 3, 3, hornet_bee_zone},
-    // {33, 7, 3, 3, centi_pecti_spider_hornet_zone},
-    // {37, 19, 3, 4, hornet_spider_meteor_zone},
-    // {17, 6, 3, 3, ant_centi_zone},
-    // {27, 11, 2, 5 , spider_lanternfly_zone},
-    // {25, 0, 3, 4, hornet_pter_zone},
-    // {34, 7, 2, 3, dragonfly_quetz_zone},
-    // {38, 19, 2, 4, hornet_bee_zone},
-    // {30, 29, 2, 3, lanternfly_centi},
-    // {14, 0, 1, 3, dragonfly_spider},
-    // {1, 23, 6, 5, ant_lanternfly_zone}
+static const struct zone garden_zone_positions[] = {
+    {0, 0, 40, 40, garden_zone},
+    {14, 21, 2, 2, tree_meteor_zone},
+    {20, 17, 3, 3, hornet_tree_zone},
+    {15, 30, 5, 2, spider_zone},
+    {5, 21, 3, 3, hornet_trice_meteor_zone},
+    {0, 19, 3, 3, hornet_trice_meteor_zone},
+    {22, 24, 2, 2, ant_bee_zone},
+    {30, 22, 2, 3, pecti_zone},
+    {24, 35, 4, 3, spider_fern_ant_zone},
+    {11, 36, 3, 3, hornet_bee_zone},
+    {33, 7, 3, 3, centi_pecti_spider_hornet_zone},
+    {37, 19, 3, 4, hornet_spider_meteor_zone},
+    {17, 6, 3, 3, ant_centi_zone},
+    {27, 11, 2, 5, spider_lanternfly_zone},
+    {25, 0, 3, 4, hornet_pter_zone},
+    {34, 7, 2, 3, dragonfly_quetz_zone},
+    {38, 19, 2, 4, hornet_bee_zone},
+    {30, 29, 2, 3, lanternfly_centi},
+    {14, 0, 1, 3, dragonfly_spider},
+    {1, 23, 6, 5, ant_lanternfly_zone},
 };
 
 static void set_spawn_zones()
 {
-    for (uint64_t i = 0; i < ZONE_POSITION_COUNT; i++)
+    const struct zone *zone_positions;
+    size_t zone_position_count;
+    switch (RR_GLOBAL_BIOME)
     {
-        struct zone zone = zone_positions[i];
-        set_special_zone(rr_biome_id_hell_creek, zone.spawn_func, zone.x, zone.y,
-                         zone.w, zone.h);
+    case rr_biome_id_hell_creek:
+        zone_positions = hell_creek_zone_positions;
+        zone_position_count =
+            sizeof hell_creek_zone_positions / sizeof hell_creek_zone_positions[0];
+        break;
+    case rr_biome_id_garden:
+        zone_positions = garden_zone_positions;
+        zone_position_count =
+            sizeof garden_zone_positions / sizeof garden_zone_positions[0];
+        break;
+    default:
+        assert(0 && "unsupported global biome");
+        return;
+    }
+
+    for (size_t i = 0; i < zone_position_count; ++i)
+    {
+        const struct zone *zone = &zone_positions[i];
+        set_special_zone(RR_GLOBAL_BIOME, zone->spawn_func, zone->x, zone->y,
+                         zone->w, zone->h);
     }
 }
 

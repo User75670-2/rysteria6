@@ -237,7 +237,10 @@ static void system_velocity(EntityIdx id, void *simulation)
                 rr_component_physical_set_angle(physical, angle);
         }
         if (vel < 25 && !rr_simulation_has_petal(simulation, id))
+        {
             physical->bubbling = 0;
+            physical->bubbling_classic = 0;
+        }
     }
     physical->acceleration_scale = physical->web_slowdown = 1;
     struct rr_vector vel = {physical->velocity.x, physical->velocity.y};

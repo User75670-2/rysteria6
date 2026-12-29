@@ -107,7 +107,7 @@ static void rr_server_client_create_player_info(struct rr_server *server,
         player_info->slots[i].count = RR_PETAL_DATA[id].count[rarity];
         for (uint64_t j = 0; j < player_info->slots[i].count; ++j)
             player_info->slots[i].petals[j].cooldown_ticks =
-                RR_PETAL_DATA[id].cooldown;
+                rr_petal_get_cooldown(id, rarity);
 
         id = member->loadout[i + RR_MAX_SLOT_COUNT].id;
         rarity = member->loadout[i + RR_MAX_SLOT_COUNT].rarity;
@@ -310,9 +310,6 @@ void rr_server_init(struct rr_server *this)
     RR_FOR_EACH_COMPONENT;
 #undef XX
     memset(this, 0, sizeof *this);
-#ifndef RIVET_BUILD
-    // RR_GLOBAL_BIOME = rr_biome_id_garden;
-#endif
     rr_static_data_init();
     rr_simulation_init(&this->simulation);
     this->simulation.server = this;

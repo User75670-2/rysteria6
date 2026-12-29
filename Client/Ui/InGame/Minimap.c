@@ -109,10 +109,6 @@ static void minimap_on_render(struct rr_ui_element *this, struct rr_game *game)
     rr_renderer_scale(renderer, this->abs_width / minimap.width);
     rr_renderer_draw_image(renderer, &minimap);
     rr_renderer_scale(renderer, minimap.width / this->abs_width);
-    rr_renderer_set_fill(renderer, 0xffff00ff);
-    renderer->state.filter.amount = 0.2;
-    rr_renderer_set_stroke(renderer, 0xffff00ff);
-    rr_renderer_set_line_width(renderer, 2);
     for (uint32_t i = RR_SQUAD_MEMBER_COUNT; i > 0; --i)
     {
         if (game->player_infos[i - 1] == RR_NULL_ENTITY)
@@ -127,22 +123,39 @@ static void minimap_on_render(struct rr_ui_element *this, struct rr_game *game)
         struct rr_component_physical *physical =
             rr_simulation_get_physical(game->simulation,
                                        player_info->flower_id);
-        if (i == 1)
-        {
-            rr_renderer_set_stroke(renderer, 0xff0080ff);
-            renderer->state.filter.amount = 0;
-            rr_renderer_set_fill(renderer, 0xff0080ff);
-        }
+        struct rr_component_flower *flower =
+            rr_simulation_get_flower(game->simulation,
+                                     player_info->flower_id);
+        float x = this->abs_width *
+                  (physical->lerp_x / (grid_size * maze_dim) - 0.5f);
+        float y = this->abs_height *
+                  (physical->lerp_y / (grid_size * maze_dim) - 0.5f);
+        uint32_t color = i == 1 ? 0xff0080ff : 0xffff00ff;
+        renderer->state.filter.amount = i == 1 ? 0 : 0.2f;
+        rr_renderer_set_stroke(renderer, color);
+        rr_renderer_set_fill(renderer, color);
+        rr_renderer_set_line_width(renderer, 2);
         rr_renderer_begin_path(renderer);
-        rr_renderer_arc(
-            renderer,
-            this->abs_width *
-                (physical->lerp_x / (grid_size * maze_dim) - 0.5),
-            this->abs_height *
-                (physical->lerp_y / (grid_size * maze_dim) - 0.5),
-            4);
+        rr_renderer_arc(renderer, x, y, 4);
         rr_renderer_fill(renderer);
         rr_renderer_stroke(renderer);
+
+        if (player_info->flower_id != game->player_info->flower_id &&
+            flower->nickname[0] != '\0')
+        {
+            struct rr_renderer_context_state state;
+            rr_renderer_context_state_init(renderer, &state);
+            renderer->state.filter.amount = 0;
+            rr_renderer_set_fill(renderer, 0xffffffff);
+            rr_renderer_set_stroke(renderer, 0xff000000);
+            rr_renderer_set_text_size(renderer, 9);
+            rr_renderer_set_text_align(renderer, 1);
+            rr_renderer_set_text_baseline(renderer, 2);
+            rr_renderer_set_line_width(renderer, 1.5f);
+            rr_renderer_stroke_text(renderer, flower->nickname, x, y - 6);
+            rr_renderer_fill_text(renderer, flower->nickname, x, y - 6);
+            rr_renderer_context_state_free(renderer, &state);
+        }
     }
 }
 

@@ -2162,6 +2162,7 @@ void rr_renderer_draw_petal(struct rr_renderer *renderer, uint8_t id,
             rr_renderer_stroke(renderer);
             break;
         case rr_petal_id_bubble:
+        case rr_petal_id_bubble_classic:
             rr_renderer_scale(renderer, 12.0f / 928.0f);
             rr_renderer_translate(renderer, -1028, -1028);
             rr_renderer_set_fill(renderer, 0x80bce3ea);

@@ -180,8 +180,10 @@ enum rr_petal_id
     // buggy
     rr_petal_id_hcenti_egg, // 49
 
+    // compatibility copy with the original movement-direction boost
+    rr_petal_id_bubble_classic, // 63
 
-    rr_petal_id_max,       // 63
+    rr_petal_id_max,       // 64
 };
 
 enum rr_mob_id
@@ -268,6 +270,7 @@ struct rr_mob_rarity_scale
 extern struct rr_petal_data RR_PETAL_DATA[rr_petal_id_max];
 extern char const *RR_PETAL_NAMES[rr_petal_id_max];
 extern char const *RR_PETAL_DESCRIPTIONS[rr_petal_id_max];
+float rr_petal_get_cooldown(uint8_t id, uint8_t rarity);
 extern struct rr_mob_data RR_MOB_DATA[rr_mob_id_max];
 extern char const *RR_MOB_NAMES[rr_mob_id_max];
 extern struct rr_mob_rarity_scale RR_MOB_RARITY_SCALING[rr_rarity_id_max];
@@ -329,6 +332,7 @@ struct rr_maze_declaration
 
 // RR_DECLARE_MAZE(HELL_CREEK, 54)
 RR_DECLARE_MAZE(HELL_CREEK, 80)
+RR_DECLARE_MAZE(GARDEN, 80)
 RR_DECLARE_MAZE(BURROW, 4)
 
 extern struct rr_maze_declaration RR_MAZES[rr_biome_id_max];
