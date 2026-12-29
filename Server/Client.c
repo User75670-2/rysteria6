@@ -43,6 +43,7 @@ void rr_server_client_init(struct rr_server_client *this)
     this->requested_verification = rr_get_rand();
     this->quick_verification = RR_SECRET8;
     this->nonce = rr_get_rand();
+    this->biome = RR_GLOBAL_BIOME;
     memset(&this->dev_cheats, 0, sizeof(struct rr_server_client_dev_cheats));
     this->dev_cheats.speed_percent = 1;
     this->dev_cheats.fov_percent = 1;
@@ -56,15 +57,16 @@ void rr_server_client_create_flower(struct rr_server_client *this)
     if (this->player_info->flower_id != RR_NULL_ENTITY)
         return;
     struct rr_simulation *simulation = &this->server->simulation;
-    EntityIdx p =
-        rr_simulation_alloc_player(simulation, 1, this->player_info->parent_id);
-    uint32_t spawn_zone =
-        this->player_info->level / 25 > 3 ? 3 : this->player_info->level / 25;
+    EntityIdx p = rr_simulation_alloc_player(
+        simulation, RR_BIOME_ARENA_ID(this->biome),
+        this->player_info->parent_id);
     struct rr_component_physical *physical =
         rr_simulation_get_physical(simulation, p);
     struct rr_component_arena *arena =
         rr_simulation_get_arena(simulation, physical->arena);
-    struct rr_maze_declaration *decl = &RR_MAZES[RR_GLOBAL_BIOME];
+    struct rr_maze_declaration *decl = arena->maze;
+    if (this->checkpoint >= decl->checkpoint_count)
+        this->checkpoint = 0;
     rr_component_physical_set_x(
         physical,
         2 * decl->grid_size * (decl->checkpoints[this->checkpoint].spawn_x +
@@ -283,7 +285,8 @@ int rr_server_client_read_from_api(struct rr_server_client *this,
     this->checkpoint = rr_binary_encoder_read_uint8(encoder);
     if (this->checkpoint >=
         rr_simulation_get_arena(
-            &this->server->simulation, 1)->maze->checkpoint_count)
+            &this->server->simulation,
+            RR_BIOME_ARENA_ID(this->biome))->maze->checkpoint_count)
         this->checkpoint = 0;
     uint8_t id = rr_binary_encoder_read_uint8(encoder);
     while (id)

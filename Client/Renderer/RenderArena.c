@@ -41,6 +41,8 @@ void render_background(struct rr_component_player_info *player_info,
         player_info->lerp_camera_y - renderer->height / (2 * scale) - extra;
     double bottomY =
         player_info->lerp_camera_y + renderer->height / (2 * scale) + extra;
+    struct rr_component_arena *arena =
+        rr_simulation_get_arena(this->simulation, player_info->arena);
 
 #define GRID_SIZE (512.0f)
     double newLeftX = floorf(leftX / GRID_SIZE) * GRID_SIZE;
@@ -59,20 +61,16 @@ void render_background(struct rr_component_player_info *player_info,
             rr_renderer_translate(renderer, newLeftX + GRID_SIZE / 2,
                                   currY + GRID_SIZE / 2);
             rr_renderer_scale(renderer, (GRID_SIZE + 2) / 256);
-            if (this->selected_biome == 0)
-                                        rr_renderer_draw_tile_hell_creek(renderer, tile_index);
-
+            if (arena->biome == rr_biome_id_hell_creek)
+                rr_renderer_draw_tile_hell_creek(renderer, tile_index);
             else
-                                        rr_renderer_draw_tile_garden(renderer, tile_index);
-
+                rr_renderer_draw_tile_garden(renderer, tile_index);
 
             rr_renderer_context_state_free(renderer, &state);
         }
     }
 
 #undef GRID_SIZE
-    struct rr_component_arena *arena =
-        rr_simulation_get_arena(this->simulation, player_info->arena);
     float grid_size = RR_MAZES[arena->biome].grid_size;
     uint32_t maze_dim = RR_MAZES[arena->biome].maze_dim;
     struct rr_maze_grid *grid = RR_MAZES[arena->biome].maze;

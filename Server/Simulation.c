@@ -295,11 +295,11 @@ static const struct zone garden_zone_positions[] = {
     {1, 23, 6, 5, ant_lanternfly_zone},
 };
 
-static void set_spawn_zones()
+static void set_spawn_zones(uint8_t biome)
 {
     const struct zone *zone_positions;
     size_t zone_position_count;
-    switch (RR_GLOBAL_BIOME)
+    switch (biome)
     {
     case rr_biome_id_hell_creek:
         zone_positions = hell_creek_zone_positions;
@@ -319,7 +319,7 @@ static void set_spawn_zones()
     for (size_t i = 0; i < zone_position_count; ++i)
     {
         const struct zone *zone = &zone_positions[i];
-        set_special_zone(RR_GLOBAL_BIOME, zone->spawn_func, zone->x, zone->y,
+        set_special_zone(biome, zone->spawn_func, zone->x, zone->y,
                          zone->w, zone->h);
     }
 }
@@ -327,12 +327,16 @@ static void set_spawn_zones()
 void rr_simulation_init(struct rr_simulation *this)
 {
     memset(this, 0, sizeof *this);
-    EntityIdx id = rr_simulation_alloc_entity(this);
-    struct rr_component_arena *arena = rr_simulation_add_arena(this, id);
-    arena->biome = RR_GLOBAL_BIOME;
-    rr_component_arena_spatial_hash_init(arena, this);
-    set_respawn_zone(arena, SPAWN_ZONE_X, SPAWN_ZONE_Y);
-    set_spawn_zones();
+    for (uint8_t biome = rr_biome_id_hell_creek;
+         biome <= rr_biome_id_garden; ++biome)
+    {
+        EntityIdx id = rr_simulation_alloc_entity(this);
+        struct rr_component_arena *arena = rr_simulation_add_arena(this, id);
+        arena->biome = biome;
+        rr_component_arena_spatial_hash_init(arena, this);
+        set_respawn_zone(arena, SPAWN_ZONE_X, SPAWN_ZONE_Y);
+        set_spawn_zones(biome);
+    }
 }
 
 struct too_close_captures
@@ -369,19 +373,21 @@ static void too_close_cb(EntityIdx potential, void *_captures)
     captures->done = 1;
 }
 
-static int too_close(struct rr_simulation *this, float x, float y, float r)
+static int too_close(struct rr_simulation *this, EntityIdx arena_id, float x,
+                     float y, float r)
 {
     struct too_close_captures shg_captures = {this, x, y, r, 0};
     struct rr_spatial_hash *shg =
-        &rr_simulation_get_arena(this, 1)->spatial_hash;
+        &rr_simulation_get_arena(this, arena_id)->spatial_hash;
     rr_spatial_hash_query(shg, x, y, r, r, &shg_captures, too_close_cb);
     return shg_captures.done;
 }
 
-static void spawn_mob(struct rr_simulation *this, uint32_t grid_x,
-                      uint32_t grid_y)
+static void spawn_mob(struct rr_simulation *this, EntityIdx arena_id,
+                      uint32_t grid_x, uint32_t grid_y)
 {
-    struct rr_component_arena *arena = rr_simulation_get_arena(this, 1);
+    struct rr_component_arena *arena =
+        rr_simulation_get_arena(this, arena_id);
     struct rr_maze_grid *grid =
         rr_component_arena_get_grid(arena, grid_x, grid_y);
     uint8_t id;
@@ -389,11 +395,11 @@ static void spawn_mob(struct rr_simulation *this, uint32_t grid_x,
     {
         id = grid->spawn_function();
         if (id == ALL_MOBS)
-            id = get_spawn_id(RR_GLOBAL_BIOME, grid);
+            id = get_spawn_id(arena->biome, grid);
         else if (id == DIFFICULT_MOBS)
             for (uint8_t i = 0; i < 10; ++i)
             {
-                id = get_spawn_id(RR_GLOBAL_BIOME, grid);
+                id = get_spawn_id(arena->biome, grid);
                 if (id != rr_mob_id_dakotaraptor &&
                     id != rr_mob_id_ornithomimus &&
                     id != rr_mob_id_triceratops &&
@@ -404,7 +410,7 @@ static void spawn_mob(struct rr_simulation *this, uint32_t grid_x,
             }
     }
     else
-        id = get_spawn_id(RR_GLOBAL_BIOME, grid);
+        id = get_spawn_id(arena->biome, grid);
     uint8_t rarity =
         get_spawn_rarity(grid->difficulty + grid->local_difficulty * 0);
     if (!should_spawn_at(id, rarity))
@@ -413,13 +419,14 @@ static void spawn_mob(struct rr_simulation *this, uint32_t grid_x,
     {
         struct rr_vector pos = {(grid_x + rr_frand()) * arena->maze->grid_size,
                                 (grid_y + rr_frand()) * arena->maze->grid_size};
-        if (too_close(this, pos.x, pos.y,
+        if (too_close(this, arena_id, pos.x, pos.y,
                       RR_MOB_DATA[id].radius *
                               RR_MOB_RARITY_SCALING[rarity].radius +
                           500))
             continue;
         EntityIdx mob_id = rr_simulation_alloc_mob(
-            this, 1, pos.x, pos.y, id, rarity, rr_simulation_team_id_mobs);
+            this, arena_id, pos.x, pos.y, id, rarity,
+            rr_simulation_team_id_mobs);
         rr_simulation_get_mob(this, mob_id)->zone = grid;
         grid->grid_points += RR_MOB_DIFFICULTY_COEFFICIENTS[id];
         grid->spawn_timer = 0;
@@ -432,9 +439,10 @@ static void spawn_mob(struct rr_simulation *this, uint32_t grid_x,
 static void count_flower_vicinity(EntityIdx entity, void *_simulation)
 {
     struct rr_simulation *this = _simulation;
-    struct rr_component_arena *arena = rr_simulation_get_arena(this, 1);
     struct rr_component_physical *physical =
         rr_simulation_get_physical(this, entity);
+    struct rr_component_arena *arena =
+        rr_simulation_get_arena(this, physical->arena);
     struct rr_component_relations *relations =
         rr_simulation_get_relations(this, entity);
     struct rr_component_player_info *player_info =
@@ -474,11 +482,13 @@ static void despawn_mob(EntityIdx entity, void *_simulation)
     struct rr_simulation *this = _simulation;
     struct rr_component_physical *physical =
         rr_simulation_get_physical(this, entity);
-    if (physical->arena != 1)
+    if (physical->arena != RR_BIOME_ARENA_ID(rr_biome_id_hell_creek) &&
+        physical->arena != RR_BIOME_ARENA_ID(rr_biome_id_garden))
         return;
     if (rr_simulation_has_arena(this, entity))
         return;
-    struct rr_component_arena *arena = rr_simulation_get_arena(this, 1);
+    struct rr_component_arena *arena =
+        rr_simulation_get_arena(this, physical->arena);
     struct rr_component_mob *mob = rr_simulation_get_mob(this, entity);
     struct rr_component_ai *ai = rr_simulation_get_ai(this, entity);
     if (mob->player_spawned)
@@ -519,8 +529,9 @@ static float get_max_points(struct rr_simulation *this,
     return 2 * (0.2 + (grid->player_count) * 1.2) *
            powf(1.1, grid->overload_factor);
 }
-static int tick_grid(struct rr_simulation *this, struct rr_maze_grid *grid,
-                     uint32_t grid_x, uint32_t grid_y)
+static int tick_grid(struct rr_simulation *this, EntityIdx arena_id,
+                     struct rr_maze_grid *grid, uint32_t grid_x,
+                     uint32_t grid_y)
 {
     if (grid->value == 0 || (grid->value & 8))
         return 0;
@@ -555,7 +566,7 @@ static int tick_grid(struct rr_simulation *this, struct rr_maze_grid *grid,
     }
     else if (grid->spawn_timer >= spawn_at)
     {
-        spawn_mob(this, grid_x, grid_y);
+        spawn_mob(this, arena_id, grid_x, grid_y);
         return 1;
     }
     else
@@ -565,40 +576,55 @@ static int tick_grid(struct rr_simulation *this, struct rr_maze_grid *grid,
 
 static void tick_maze(struct rr_simulation *this)
 {
-    struct rr_component_arena *arena = rr_simulation_get_arena(this, 1);
-    for (uint32_t i = 0; i < arena->maze->maze_dim * arena->maze->maze_dim; ++i)
-        arena->maze->maze[i].local_difficulty =
-            arena->maze->maze[i].player_count = 0;
+    for (uint8_t biome = rr_biome_id_hell_creek;
+         biome <= rr_biome_id_garden; ++biome)
+    {
+        struct rr_component_arena *arena = rr_simulation_get_arena(
+            this, RR_BIOME_ARENA_ID(biome));
+        for (uint32_t i = 0;
+             i < arena->maze->maze_dim * arena->maze->maze_dim; ++i)
+            arena->maze->maze[i].local_difficulty =
+                arena->maze->maze[i].player_count = 0;
+    }
 
     rr_simulation_for_each_flower(this, this, count_flower_vicinity);
     rr_simulation_for_each_mob(this, this, despawn_mob);
-    for (uint32_t grid_x = 0; grid_x < arena->maze->maze_dim; grid_x += 2)
+
+    for (uint8_t biome = rr_biome_id_hell_creek;
+         biome <= rr_biome_id_garden; ++biome)
     {
-        for (uint32_t grid_y = 0; grid_y < arena->maze->maze_dim; grid_y += 2)
+        EntityIdx arena_id = RR_BIOME_ARENA_ID(biome);
+        struct rr_component_arena *arena =
+            rr_simulation_get_arena(this, arena_id);
+        for (uint32_t grid_x = 0; grid_x < arena->maze->maze_dim; grid_x += 2)
         {
-            struct rr_maze_grid *nw =
-                rr_component_arena_get_grid(arena, grid_x, grid_y);
-            struct rr_maze_grid *ne =
-                rr_component_arena_get_grid(arena, grid_x + 1, grid_y);
-            struct rr_maze_grid *sw =
-                rr_component_arena_get_grid(arena, grid_x, grid_y + 1);
-            struct rr_maze_grid *se =
-                rr_component_arena_get_grid(arena, grid_x + 1, grid_y + 1);
-            float max_overall =
-                get_max_points(this, nw) + get_max_points(this, ne) +
-                get_max_points(this, sw) + get_max_points(this, se);
-            if (nw->grid_points + ne->grid_points + sw->grid_points +
-                    se->grid_points >
-                max_overall)
-                continue;
-            if (tick_grid(this, nw, grid_x, grid_y))
-                continue;
-            if (tick_grid(this, ne, grid_x + 1, grid_y))
-                continue;
-            if (tick_grid(this, sw, grid_x, grid_y + 1))
-                continue;
-            if (tick_grid(this, se, grid_x + 1, grid_y + 1))
-                continue;
+            for (uint32_t grid_y = 0; grid_y < arena->maze->maze_dim;
+                 grid_y += 2)
+            {
+                struct rr_maze_grid *nw =
+                    rr_component_arena_get_grid(arena, grid_x, grid_y);
+                struct rr_maze_grid *ne =
+                    rr_component_arena_get_grid(arena, grid_x + 1, grid_y);
+                struct rr_maze_grid *sw =
+                    rr_component_arena_get_grid(arena, grid_x, grid_y + 1);
+                struct rr_maze_grid *se =
+                    rr_component_arena_get_grid(arena, grid_x + 1, grid_y + 1);
+                float max_overall =
+                    get_max_points(this, nw) + get_max_points(this, ne) +
+                    get_max_points(this, sw) + get_max_points(this, se);
+                if (nw->grid_points + ne->grid_points + sw->grid_points +
+                        se->grid_points >
+                    max_overall)
+                    continue;
+                if (tick_grid(this, arena_id, nw, grid_x, grid_y))
+                    continue;
+                if (tick_grid(this, arena_id, ne, grid_x + 1, grid_y))
+                    continue;
+                if (tick_grid(this, arena_id, sw, grid_x, grid_y + 1))
+                    continue;
+                if (tick_grid(this, arena_id, se, grid_x + 1, grid_y + 1))
+                    continue;
+            }
         }
     }
 }

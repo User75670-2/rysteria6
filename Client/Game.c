@@ -51,6 +51,25 @@
 #include <Shared/Utilities.h>
 #include <Shared/cJSON.h>
 #include <Shared/pb.h>
+
+void rr_game_set_biome(struct rr_game *this, uint8_t biome)
+{
+    if (biome != rr_biome_id_hell_creek && biome != rr_biome_id_garden)
+        return;
+    this->selected_biome = biome;
+    this->biome_switch_pending = 1;
+    this->biome_switch_waiting_ack = 1;
+    if (!this->socket_ready)
+        return;
+
+    struct proto_bug encoder;
+    proto_bug_init(&encoder, RR_OUTGOING_PACKET);
+    proto_bug_write_uint8(&encoder, this->socket.quick_verification, "qv");
+    proto_bug_write_uint8(&encoder, rr_serverbound_biome_switch, "header");
+    proto_bug_write_uint8(&encoder, biome, "biome");
+    rr_websocket_send(&this->socket, encoder.current - encoder.start);
+    this->biome_switch_pending = 0;
+}
 #include <Shared/MagicNumber.h>
 
 static void rr_game_validate_loadout(struct rr_game *this)
@@ -486,19 +505,27 @@ void rr_game_init(struct rr_game *this)
                                 rr_ui_join_button_init(),
                                 NULL
                             ),
-                            /*
-                            rr_ui_h_container_init(rr_ui_container_init(), 0, 10,
-                                rr_ui_biome_button_init("Hell Creek", 0xffff0000, 0),
-                                rr_ui_biome_button_init("Ocean", 0xffcdb423, 1),
-                                NULL
-                            ),
-                            */
                             rr_ui_set_justify(
-                                rr_ui_h_container_init(rr_ui_container_init(), 0, 10, 
-                                rr_ui_create_squad_button_init(),
-                                rr_ui_squad_button_init(),
-                                NULL
-                            ), 1, -1),
+                                rr_ui_h_container_init(
+                                    rr_ui_container_init(), 0, 54,
+                                    rr_ui_link_toggle(
+                                        rr_ui_h_container_init(
+                                            rr_ui_container_init(), 0, 10,
+                                            rr_ui_biome_button_init(
+                                                "Hell Creek", 0xff990000,
+                                                rr_biome_id_hell_creek),
+                                            rr_ui_biome_button_init(
+                                                "Garden", 0xff55cc66,
+                                                rr_biome_id_garden),
+                                            NULL),
+                                        simulation_not_ready),
+                                    rr_ui_h_container_init(
+                                        rr_ui_container_init(), 0, 10,
+                                        rr_ui_create_squad_button_init(),
+                                        rr_ui_squad_button_init(),
+                                        NULL),
+                                    NULL),
+                                -1, -1),
                             NULL
                         ),
                         rr_ui_set_background(
@@ -993,7 +1020,15 @@ void rr_game_websocket_on_event_function(enum rr_websocket_event_type type,
                 proto_bug_read_uint8(&encoder, "private");
             this->squad.squad_expose_code =
                 proto_bug_read_uint8(&encoder, "expose_code");
-            this->selected_biome = proto_bug_read_uint8(&encoder, "biome");
+            {
+                uint8_t biome = proto_bug_read_uint8(&encoder, "biome");
+                if (!this->biome_switch_waiting_ack ||
+                    biome == this->selected_biome)
+                {
+                    this->selected_biome = biome;
+                    this->biome_switch_waiting_ack = 0;
+                }
+            }
             proto_bug_read_string(&encoder, this->squad.squad_code, 16,
                                   "squad code");
             // this->is_dev =
@@ -1128,7 +1163,15 @@ void rr_game_websocket_on_event_function(enum rr_websocket_event_type type,
                     proto_bug_read_uint8(&encoder, "private");
                 squad->squad_expose_code =
                     proto_bug_read_uint8(&encoder, "expose_code");
-                this->selected_biome = proto_bug_read_uint8(&encoder, "biome");
+                {
+                    uint8_t biome = proto_bug_read_uint8(&encoder, "biome");
+                    if (!this->biome_switch_waiting_ack ||
+                        biome == this->selected_biome)
+                    {
+                        this->selected_biome = biome;
+                        this->biome_switch_waiting_ack = 0;
+                    }
+                }
                 proto_bug_read_string(&encoder, squad->squad_code, 16,
                                       "squad code");
             }
@@ -1791,6 +1834,8 @@ void rr_game_tick(struct rr_game *this, float delta)
 #endif
     if (this->socket_ready)
     {
+        if (this->biome_switch_pending)
+            rr_game_set_biome(this, this->selected_biome);
         if (this->simulation_ready)
         {
             if (!this->is_mobile)

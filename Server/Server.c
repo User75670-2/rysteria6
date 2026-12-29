@@ -96,8 +96,6 @@ static void rr_server_client_create_player_info(struct rr_server *server,
     player_info->level = level_from_xp(client->experience);
     rr_component_player_info_set_slot_count(
         client->player_info, RR_SLOT_COUNT_FROM_LEVEL(player_info->level));
-    struct rr_component_arena *arena =
-        rr_simulation_get_arena(&server->simulation, 1);
     for (uint64_t i = 0; i < player_info->slot_count; ++i)
     {
         uint8_t id = member->loadout[i].id;
@@ -265,7 +263,7 @@ void rr_server_client_broadcast_update(struct rr_server_client *this)
     proto_bug_write_uint8(&encoder, this->squad_pos, "sqpos");
     proto_bug_write_uint8(&encoder, squad->private, "private");
     proto_bug_write_uint8(&encoder, squad->expose_code, "expose_code");
-    proto_bug_write_uint8(&encoder, RR_GLOBAL_BIOME, "biome");
+    proto_bug_write_uint8(&encoder, this->biome, "biome");
     char joined_code[16];
     sprintf(joined_code, "%s-%s", server->server_alias, squad->squad_code);
     proto_bug_write_string(&encoder, joined_code, 16, "squad code");
@@ -1121,6 +1119,61 @@ static int handle_lws_event(struct rr_server *this, struct lws *ws,
             }
             break;
         }
+        case rr_serverbound_biome_switch:
+        {
+            uint8_t biome = proto_bug_read_uint8(&encoder, "biome");
+            if (biome != rr_biome_id_hell_creek &&
+                biome != rr_biome_id_garden)
+            {
+                fprintf(stderr, "invalid biome selection: %u\n", biome);
+                break;
+            }
+            if (biome == client->biome)
+                break;
+
+            uint8_t was_in_squad = client->in_squad;
+            if (was_in_squad)
+            {
+                struct rr_squad_member *member =
+                    rr_squad_get_client_slot(this, client);
+                if (member->playing)
+                {
+                    fputs("biome switch rejected while player is active\n",
+                          stderr);
+                    break;
+                }
+            }
+            if (client->player_info != NULL)
+            {
+                rr_simulation_request_entity_deletion(
+                    &this->simulation, client->player_info->parent_id);
+                client->player_info = NULL;
+            }
+            if (was_in_squad)
+                rr_client_leave_squad(this, client);
+
+            client->biome = biome;
+            client->checkpoint = 0;
+            if (was_in_squad)
+            {
+                uint8_t squad = rr_client_find_squad(this, client);
+                if (squad == RR_ERROR_CODE_INVALID_SQUAD)
+                    squad = rr_client_create_squad(this, client);
+                if (squad == RR_ERROR_CODE_INVALID_SQUAD ||
+                    !rr_client_join_squad(this, client, squad))
+                {
+                    struct proto_bug failure;
+                    proto_bug_init(&failure, outgoing_message);
+                    proto_bug_write_uint8(&failure, rr_clientbound_squad_fail,
+                                          "header");
+                    proto_bug_write_uint8(&failure, 0, "fail type");
+                    rr_server_client_write_message(
+                        client, failure.start,
+                        failure.current - failure.start);
+                }
+            }
+            break;
+        }
         case rr_serverbound_dev_cheat:
         {
             switch (proto_bug_read_uint8(&encoder, "cheat type"))
@@ -1625,9 +1678,12 @@ static void server_tick(struct rr_server *this)
             for (uint32_t s = 0; s < RR_SQUAD_COUNT; ++s)
             {
                 struct rr_squad *squad = &this->squads[s];
+                uint8_t same_biome =
+                    squad->biome == rr_biome_id_max ||
+                    squad->biome == client->biome;
                 for (uint32_t i = 0; i < RR_SQUAD_MEMBER_COUNT; ++i)
                 {
-                    if (squad->members[i].in_use == 0)
+                    if (!same_biome || squad->members[i].in_use == 0)
                     {
                         proto_bug_write_uint8(&encoder, 0, "bitbit");
                         continue;
@@ -1666,13 +1722,18 @@ static void server_tick(struct rr_server *this)
                     }
                 }
                 proto_bug_write_uint8(&encoder, squad->owner, "sqown");
-                proto_bug_write_uint8(&encoder, squad->private, "private");
-                proto_bug_write_uint8(&encoder, squad->expose_code,
+                proto_bug_write_uint8(&encoder,
+                                      same_biome ? squad->private : 1,
+                                      "private");
+                proto_bug_write_uint8(&encoder,
+                                      same_biome ? squad->expose_code : 0,
                                       "expose_code");
-                proto_bug_write_uint8(&encoder, RR_GLOBAL_BIOME, "biome");
+                proto_bug_write_uint8(&encoder, client->biome, "biome");
                 char joined_code[16];
-                if (client->dev || squad->expose_code ||
+                if (same_biome &&
+                    (client->dev || squad->expose_code ||
                     (client->in_squad && client->squad == s))
+                   )
                     sprintf(joined_code, "%s-%s", this->server_alias,
                             squad->squad_code);
                 else

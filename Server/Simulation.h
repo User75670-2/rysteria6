@@ -18,6 +18,8 @@
 
 #include <Shared/SimulationCommon.h>
 
+#define RR_BIOME_ARENA_ID(biome) ((EntityIdx)(biome) + 1)
+
 void rr_simulation_tick(struct rr_simulation *);
 
 int rr_simulation_entity_alive(struct rr_simulation *,

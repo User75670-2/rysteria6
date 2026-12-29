@@ -36,6 +36,7 @@ struct rr_squad
     uint8_t owner;
     uint8_t private;
     uint8_t expose_code;
+    uint8_t biome;
     char squad_code[7];
 };
 

@@ -62,7 +62,7 @@ void rr_component_arena_free(struct rr_component_arena *this,
                 simulation, simulation->physical_vector[i]);
             if (physical->arena != this->parent_id)
                 continue;
-            physical->arena = 1;
+            physical->arena = this_physical->arena;
             rr_component_physical_set_x(physical, this_physical->x);
             rr_component_physical_set_y(physical, this_physical->y);
             float angle = rr_frand() * M_PI * 2;

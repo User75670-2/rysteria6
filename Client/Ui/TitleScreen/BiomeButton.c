@@ -39,7 +39,7 @@ static void biome_button_on_event(struct rr_ui_element *this,
     if (game->input_data->mouse_buttons_up_this_tick & 1)
     {
         struct biome_button_metadata *data = this->data;
-        game->selected_biome = data->pos;
+        rr_game_set_biome(game, data->pos);
     }
 }
 

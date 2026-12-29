@@ -25,6 +25,7 @@ void rr_squad_init(struct rr_squad *this, struct rr_server *server, uint8_t pos)
 {
     memset(this, 0, sizeof *this);
     this->expose_code = 1;
+    this->biome = rr_biome_id_max;
     for (uint32_t i = 0; i < 6; ++i)
         this->squad_code[i] = (char)(97 + rand() % 26);
     this->squad_code[6] = 0;
@@ -95,14 +96,18 @@ void rr_client_can_rejoin_squads(struct rr_server *this,
 {
     for (uint8_t i = chosen; i < RR_SQUAD_COUNT; ++i)
     {
-        if (this->squads[i].private)
+        if (this->squads[i].private ||
+            (this->squads[i].biome != rr_biome_id_max &&
+             this->squads[i].biome != member->biome))
             continue;
         if (this->squads[i].member_count > 0)
             return;
     }
 
     for (uint8_t i = 0; i < RR_SQUAD_COUNT; ++i)
-        if (!this->squads[i].private)
+        if (!this->squads[i].private &&
+            (this->squads[i].biome == rr_biome_id_max ||
+             this->squads[i].biome == member->biome))
             rr_bitset_unset(member->joined_squad_before, i);
 }
 
@@ -111,6 +116,8 @@ uint8_t rr_client_find_squad(struct rr_server *this,
 {
     for (uint8_t i = 0; i < RR_SQUAD_COUNT; ++i)
         if (rr_squad_has_space(&this->squads[i]) && !this->squads[i].private &&
+            (this->squads[i].biome == rr_biome_id_max ||
+             this->squads[i].biome == member->biome) &&
             !rr_bitset_get(member->joined_squad_before, i))
         {
             rr_client_can_rejoin_squads(this, member, i);
@@ -128,6 +135,7 @@ uint8_t rr_client_create_squad(struct rr_server *this,
             this->squads[i].private = 1;
             this->squads[i].expose_code = 0;
             this->squads[i].owner = 0;
+            this->squads[i].biome = member->biome;
             for (uint32_t j = 0; j < RR_MAX_CLIENT_COUNT; ++j)
                 rr_bitset_unset(this->clients[j].joined_squad_before, i);
             return i;
@@ -142,6 +150,9 @@ uint8_t rr_client_join_squad_with_code(struct rr_server *this,
     for (uint8_t i = 0; i < RR_SQUAD_COUNT; ++i)
         if (memcmp(this->squads[i].squad_code, code, 6) == 0)
         {
+            if (this->squads[i].biome != rr_biome_id_max &&
+                this->squads[i].biome != member->biome)
+                return RR_ERROR_CODE_INVALID_SQUAD;
             if (!member->dev && this->squads[i].private &&
                 rr_bitset_get(member->joined_squad_before, i))
                 return RR_ERROR_CODE_KICKED_FROM_SQUAD;
@@ -155,8 +166,12 @@ uint8_t rr_client_join_squad_with_code(struct rr_server *this,
 uint8_t rr_client_join_squad(struct rr_server *this,
                              struct rr_server_client *member, uint8_t pos)
 {
-    if (!rr_squad_has_space(&this->squads[pos]))
+    if (!rr_squad_has_space(&this->squads[pos]) ||
+        (this->squads[pos].biome != rr_biome_id_max &&
+         this->squads[pos].biome != member->biome))
         return 0;
+    if (this->squads[pos].member_count == 0)
+        this->squads[pos].biome = member->biome;
     rr_squad_add_client(&this->squads[pos], member);
     member->squad = pos;
     member->in_squad = 1;

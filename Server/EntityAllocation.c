@@ -179,8 +179,6 @@ static EntityIdx rr_simulation_alloc_mob_non_recursive(
 {
     EntityIdx entity = rr_simulation_alloc_entity(this);
 
-    struct rr_component_arena *arena = rr_simulation_get_arena(this, 1);
-
     struct rr_component_mob *mob = rr_simulation_add_mob(this, entity);
     mob->zone = &DEFAULT_GRID;
     struct rr_component_physical *physical =
