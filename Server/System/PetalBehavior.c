@@ -866,6 +866,9 @@ system_egg_hatching_logic(struct rr_simulation *simulation,
     } else if (petal->id == rr_petal_id_pecti_egg) {
         m_id = rr_mob_id_pectinodon;
         m_rar = petal->rarity >= 1 ? petal->rarity - 1 : 0;
+    } else if (petal->id == rr_petal_id_bubble_egg) {
+        m_id = rr_mob_id_bubble;
+        m_rar = petal->rarity;
     } else if (petal->id == rr_petal_id_eggOP)
     {
         m_id = rr_mob_id_trex;
@@ -1150,6 +1153,7 @@ static void rr_system_petal_reload_foreach_function(EntityIdx id,
                     data->id == rr_petal_id_hcenti_egg ||
                     data->id == rr_petal_id_lanternfly_egg ||
                     data->id == rr_petal_id_pecti_egg ||
+                    data->id == rr_petal_id_bubble_egg ||
                     data->id == rr_petal_id_eggOP ||
                     data->id == rr_petal_id_eggTest
                 )

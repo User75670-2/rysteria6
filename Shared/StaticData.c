@@ -82,6 +82,7 @@ struct rr_petal_data RR_PETAL_DATA[rr_petal_id_max] = {
     {rr_petal_id_spider_egg,     rr_rarity_id_common,    defensive,  1.0f,  75.0f,  10.0f,  25,  50, {1,4,4,4,4,3,3,3,3,2,2}},
     {rr_petal_id_lanternfly_egg, rr_rarity_id_common,    defensive,  1.0f,  75.0f,  10.0f,  25, 400, {6,5,4,4,3,2,1,1,1,1,1}},
     {rr_petal_id_pecti_egg,      rr_rarity_id_common,    defensive,  1.0f,  75.0f,  10.0f,  25,  75, {1,5,5,4,4,4,3,3,3,2,2}},
+    {rr_petal_id_bubble_egg,     rr_rarity_id_common,    defensive,  1.0f,  75.0f,  10.0f,  25,  75, {1,5,5,4,4,4,3,3,3,2,2}},
     {rr_petal_id_eggTest,        rr_rarity_id_common,    defensive,  1.0f,  75.0f,  10.0f,  25, 125, {1,4,3,3,3,2,2,2,2,2,2}},
     {rr_petal_id_magnet,         rr_rarity_id_unusual,   defensive,  2.0f,  25.0f,   0.0f,  38,   0, {1,1,1,1,1,1,1,1,1,1,1}},
     {rr_petal_id_uranium,        rr_rarity_id_rare,      offensive,  3.0f,  40.0f,   0.0f,  25,  25, {1,1,1,1,1,1,1,1,1,1,1}},
@@ -123,7 +124,7 @@ char const *RR_PETAL_NAMES[rr_petal_id_max] = {
     "Secret",   "Petal",     "Pellet",    "Fossil", "Stinger",  "Berry",   "Shell",
     "Peas",     "Leaf",      "T-rex Egg",  "Dako Egg", "Pter Egg",
     "Fern Egg", "Tree Egg", "Anky Egg", "Trice Egg", "Quetz Egg", "Edmo Egg", "Pachy Egg", "Orni Egg", "Ant Egg", 
-    "Hornet Egg", "Dragonfly Egg", "Bee Egg", "Hive Egg", "Spider Egg", "Lanternfly Egg", "Pecti egg", "Random Mob Egg",
+    "Hornet Egg", "Dragonfly Egg", "Bee Egg", "Hive Egg", "Spider Egg", "Lanternfly Egg", "Pecti egg", "Bubble Egg", "Random Mob Egg",
     "Magnet", "Uranium",  "Feather", "Azalea",
     "Bone",     "Web",       "Seed",      "Gravel", "Club",     "Crest",   "Droplet",
     "Beak",     "Lightning", "Third Eye", "Nest",   "Fireball", "Meat",    "Bubble",
@@ -160,6 +161,7 @@ char const *RR_PETAL_DESCRIPTIONS[rr_petal_id_max] = {
     "Spawns a pet spider to protect you",
     "Spawns a pet lanternfly to protect you",
     "Spawns a pet pectinodon to protect you",
+    "Spawns a pet bubble to protect you",
     "Spawns a random pet to protect you.",
     "Increases loot pickup radius. Stacks diminishingly",
     "Does damage to the owner and enemies in a large range",
@@ -210,7 +212,7 @@ struct rr_mob_data RR_MOB_DATA[rr_mob_id_max] = {
     {rr_mob_id_dakotaraptor,       rr_rarity_id_common, rr_rarity_id_max - 1,  35, 10, 25.0f, rr_rarity_id_common, rr_rarity_id_common, rr_rarity_id_epic,    {{rr_petal_id_crest,    0.1},{rr_petal_id_feather,    0.1},{rr_petal_id_pellet,    0.05},{rr_petal_id_dako_egg, 0.1}}},
     {rr_mob_id_pachycephalosaurus, rr_rarity_id_common, rr_rarity_id_max - 1,  35, 20, 20.0f, rr_rarity_id_common, rr_rarity_id_common, rr_rarity_id_common,  {{rr_petal_id_fossil,   0.1},{rr_petal_id_berry,      0.1},{rr_petal_id_web,       0.05}, {rr_petal_id_pachy_egg, 0.08}}},
     {rr_mob_id_ornithomimus,       rr_rarity_id_common, rr_rarity_id_max - 1,  25, 10, 20.0f, rr_rarity_id_common, rr_rarity_id_common, rr_rarity_id_max,     {{rr_petal_id_feather,  0.1},{rr_petal_id_droplet,   0.05},{rr_petal_id_pellet,     0.1}, {rr_petal_id_orni_egg, 0.12}}},
-    {rr_mob_id_ankylosaurus,       rr_rarity_id_common, rr_rarity_id_max - 1,  50, 10, 30.0f, rr_rarity_id_common, rr_rarity_id_common, rr_rarity_id_max,      {{rr_petal_id_club,    0.15},{rr_petal_id_gravel,    0.05},{rr_petal_id_bubble,     0.1}, {rr_petal_id_anky_egg, 0.1}}},
+    {rr_mob_id_ankylosaurus,       rr_rarity_id_common, rr_rarity_id_max - 1,  50, 10, 30.0f, rr_rarity_id_common, rr_rarity_id_common, rr_rarity_id_max,      {{rr_petal_id_club,    0.15},{rr_petal_id_gravel,    0.05},{rr_petal_id_bubble,    0.1}, {rr_petal_id_anky_egg, 0.1}}},
     {rr_mob_id_meteor,             rr_rarity_id_common, rr_rarity_id_max - 1, 100, 10, 32.0f, rr_rarity_id_common, rr_rarity_id_max,    rr_rarity_id_max,     {{rr_petal_id_magnet,   0.5},{rr_petal_id_uranium,   0.05},{rr_petal_id_fireball,   1.0},{rr_petal_id_meteor, 2.0}}},
     {rr_mob_id_quetzalcoatlus,     rr_rarity_id_common, rr_rarity_id_max - 1,  65, 20, 28.0f, rr_rarity_id_common, rr_rarity_id_common, rr_rarity_id_common,  {{rr_petal_id_beak,    0.05},{rr_petal_id_fossil,     0.1},{rr_petal_id_lightning, 0.01}, {rr_petal_id_quetz_egg, 0.07}}},
     {rr_mob_id_edmontosaurus,      rr_rarity_id_common, rr_rarity_id_max - 1,  50, 15, 30.0f, rr_rarity_id_common, rr_rarity_id_common, rr_rarity_id_max,     {{rr_petal_id_bone,    0.01},{rr_petal_id_fossil,     0.1},{rr_petal_id_third_eye, 0.05}, {rr_petal_id_edmo_egg, 0.1}}},
@@ -223,6 +225,8 @@ struct rr_mob_data RR_MOB_DATA[rr_mob_id_max] = {
     {rr_mob_id_house_centipede,    rr_rarity_id_common, rr_rarity_id_max - 1,  25, 10, 23.0f, rr_rarity_id_common, rr_rarity_id_common,    rr_rarity_id_legendary,     {{rr_petal_id_peas,     0.1},{rr_petal_id_sand,      0.05}, {rr_petal_id_eggTest, 0.08}, /*don't add centi egg, it's buggy, not worth it*/}},
     {rr_mob_id_lanternfly,         rr_rarity_id_common, rr_rarity_id_max - 1,  30, 10, 25.0f, rr_rarity_id_common, rr_rarity_id_common,    rr_rarity_id_epic,     {{rr_petal_id_mint,     0.1},{rr_petal_id_sand,      0.05}, {rr_petal_id_lanternfly_egg, 0.1}}},
     {rr_mob_id_pectinodon,         rr_rarity_id_common, rr_rarity_id_max - 1,  35, 10, 25.0f, rr_rarity_id_common, rr_rarity_id_common, rr_rarity_id_exotic,       {{rr_petal_id_stick,   0.03},{rr_petal_id_feather,    0.1},{rr_petal_id_wax,       0.05}, {rr_petal_id_pecti_egg, 0.1}}},
+    {rr_mob_id_bubble,             rr_rarity_id_common, rr_rarity_id_max - 1,   4,  10, 30.0f, rr_rarity_id_common, rr_rarity_id_common, rr_rarity_id_max,       {{rr_petal_id_bubble, 0.1},{rr_petal_id_bubble_egg, 0.1}}},
+    {rr_mob_id_coral,              rr_rarity_id_common, rr_rarity_id_max - 1,    40,  10, 30.0f, rr_rarity_id_common, rr_rarity_id_common, rr_rarity_id_max,       {{0,0},{0,0},{0,0},{0,0}}},
 };
 
 char const *RR_MOB_NAMES[rr_mob_id_max] = {
@@ -230,7 +234,7 @@ char const *RR_MOB_NAMES[rr_mob_id_max] = {
 "Pachycephalosaurus","Ornithomimus","Ankylosaurus","Meteor",
 "Quetzalcoatlus","Edmontosaurus","Ant","Hornet","Dragonfly",
 "Honeybee","Beehive","Spider","House Centipede","Lanternfly",
-"Pectinodon",
+"Pectinodon","Bubble","Coral",
 };
 
 uint32_t RR_MOB_DIFFICULTY_COEFFICIENTS[rr_mob_id_max] = {
@@ -255,6 +259,8 @@ uint32_t RR_MOB_DIFFICULTY_COEFFICIENTS[rr_mob_id_max] = {
     6, //centi
     3, //lanternfly
     4, //pectinodon
+    1, //bubble
+    2, //coral
 };
 
 double RR_HELL_CREEK_MOB_ID_RARITY_COEFFICIENTS[rr_mob_id_max] = {
@@ -278,10 +284,10 @@ double RR_HELL_CREEK_MOB_ID_RARITY_COEFFICIENTS[rr_mob_id_max] = {
     0,    //spider
     0,    //centi
     0,    //lanternfly
-    25,   //pectinodon 
-    
+    25,   //pectinodon
+    0,    //bubble
+    0,    //coral
 };
-double RR_GARDEN_MOB_ID_RARITY_COEFFICIENTS[rr_mob_id_max] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 10};
 
 struct rr_petal_rarity_scale RR_PETAL_RARITY_SCALE[rr_rarity_id_max] = {
     {1,    240, 45 },
@@ -380,15 +386,11 @@ long double RR_MOB_LOOT_RARITY_COEFFICIENTS[rr_rarity_id_max] = {
 //     {
 //         RR_HELL_CREEK_MOB_ID_RARITY_COEFFICIENTS[mob] +=
 //             RR_HELL_CREEK_MOB_ID_RARITY_COEFFICIENTS[mob - 1];
-//         RR_GARDEN_MOB_ID_RARITY_COEFFICIENTS[mob] +=
-//             RR_GARDEN_MOB_ID_RARITY_COEFFICIENTS[mob - 1];
 //     }
 //     for (uint64_t mob = 0; mob < rr_mob_id_max; ++mob)
 //     {
 //         RR_HELL_CREEK_MOB_ID_RARITY_COEFFICIENTS[mob] /=
 //             RR_HELL_CREEK_MOB_ID_RARITY_COEFFICIENTS[rr_mob_id_max - 1];
-//         RR_GARDEN_MOB_ID_RARITY_COEFFICIENTS[mob] /=
-//             RR_GARDEN_MOB_ID_RARITY_COEFFICIENTS[rr_mob_id_max - 1];
 //     }
 // }
 
@@ -429,15 +431,11 @@ static void init_game_coefficients()
     {
         RR_HELL_CREEK_MOB_ID_RARITY_COEFFICIENTS[mob] +=
             RR_HELL_CREEK_MOB_ID_RARITY_COEFFICIENTS[mob - 1];
-        RR_GARDEN_MOB_ID_RARITY_COEFFICIENTS[mob] +=
-            RR_GARDEN_MOB_ID_RARITY_COEFFICIENTS[mob - 1];
     }
     for (uint64_t mob = 0; mob < rr_mob_id_max; ++mob)
     {
         RR_HELL_CREEK_MOB_ID_RARITY_COEFFICIENTS[mob] /=
             RR_HELL_CREEK_MOB_ID_RARITY_COEFFICIENTS[rr_mob_id_max - 1];
-        RR_GARDEN_MOB_ID_RARITY_COEFFICIENTS[mob] /=
-            RR_GARDEN_MOB_ID_RARITY_COEFFICIENTS[rr_mob_id_max - 1];
     }
 }
 #define offset(a, b)                                                           \

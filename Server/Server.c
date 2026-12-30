@@ -1122,6 +1122,8 @@ static int handle_lws_event(struct rr_server *this, struct lws *ws,
         case rr_serverbound_biome_switch:
         {
             uint8_t biome = proto_bug_read_uint8(&encoder, "biome");
+            if (biome == rr_biome_id_ocean && !client->dev)
+                break;
             if (biome != rr_biome_id_hell_creek &&
                 biome != rr_biome_id_garden &&
                 biome != rr_biome_id_ocean)

@@ -303,6 +303,7 @@ static void system_velocity(EntityIdx id, void *simulation)
          rr_simulation_get_petal(simulation, id)->id != rr_petal_id_hcenti_egg &&
          rr_simulation_get_petal(simulation, id)->id != rr_petal_id_lanternfly_egg &&
          rr_simulation_get_petal(simulation, id)->id != rr_petal_id_pecti_egg &&
+         rr_simulation_get_petal(simulation, id)->id != rr_petal_id_bubble_egg &&
          rr_simulation_get_petal(simulation, id)->id != rr_petal_id_eggOP &&
          rr_simulation_get_petal(simulation, id)->id != rr_petal_id_eggTest &&
          rr_simulation_get_petal(simulation, id)->id != rr_petal_id_nest &&

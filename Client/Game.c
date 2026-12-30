@@ -54,6 +54,8 @@
 
 void rr_game_set_biome(struct rr_game *this, uint8_t biome)
 {
+    if (biome == rr_biome_id_ocean && !this->is_dev)
+        return;
     if (biome != rr_biome_id_hell_creek && biome != rr_biome_id_garden &&
         biome != rr_biome_id_ocean)
         return;

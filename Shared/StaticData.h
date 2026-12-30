@@ -140,6 +140,7 @@ enum rr_petal_id
     rr_petal_id_spider_egg, // 48
     rr_petal_id_lanternfly_egg, // 50
     rr_petal_id_pecti_egg, // 51
+    rr_petal_id_bubble_egg, // new actual 28
     rr_petal_id_eggTest, // 52
     rr_petal_id_magnet,    // 10
     rr_petal_id_uranium,   // 11
@@ -186,7 +187,7 @@ enum rr_petal_id
     // compatibility copy with the original movement-direction boost
     rr_petal_id_bubble_classic, // 63
 
-    rr_petal_id_max,       // 64
+    rr_petal_id_max,       // 65
 };
 
 enum rr_mob_id
@@ -213,8 +214,10 @@ enum rr_mob_id
     rr_mob_id_house_centipede,    // 18
     rr_mob_id_lanternfly,         // 19
     rr_mob_id_pectinodon, // 20
+    rr_mob_id_bubble, // 21
+    rr_mob_id_coral, // 22
 
-    rr_mob_id_max,                // 21
+    rr_mob_id_max,                // 23
 };
 
 struct rr_petal_base_stat_scale
@@ -284,7 +287,6 @@ extern long double RR_MOB_WAVE_RARITY_COEFFICIENTS[rr_rarity_id_max + 1];
 
 extern uint32_t RR_MOB_DIFFICULTY_COEFFICIENTS[rr_mob_id_max];
 extern double RR_HELL_CREEK_MOB_ID_RARITY_COEFFICIENTS[rr_mob_id_max];
-extern double RR_GARDEN_MOB_ID_RARITY_COEFFICIENTS[rr_mob_id_max];
 
 extern uint32_t RR_RARITY_COLORS[rr_rarity_id_max];
 extern char const *RR_RARITY_NAMES[rr_rarity_id_max];

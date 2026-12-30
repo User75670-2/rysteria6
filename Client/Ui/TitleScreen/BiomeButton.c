@@ -43,6 +43,13 @@ static void biome_button_on_event(struct rr_ui_element *this,
     }
 }
 
+static uint8_t biome_button_should_show(struct rr_ui_element *this,
+                                        struct rr_game *game)
+{
+    struct biome_button_metadata *data = this->data;
+    return data->pos != rr_biome_id_ocean || game->is_dev;
+}
+
 static void biome_button_on_render(struct rr_ui_element *this,
                                    struct rr_game *game)
 {
@@ -94,6 +101,7 @@ struct rr_ui_element *rr_ui_biome_button_init(char *text, uint32_t fill,
         10 + rr_renderer_get_text_size(text) * height / 2;
     this->on_render = biome_button_on_render;
     this->on_event = biome_button_on_event;
+    this->should_show = biome_button_should_show;
     rr_ui_set_background(this, fill);
     return this;
 }
