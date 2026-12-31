@@ -114,6 +114,11 @@ RR_SERVER_ONLY(void rr_component_player_info_set_update_loot(
 RR_SERVER_ONLY(
     void rr_component_player_info_petal_swap(struct rr_component_player_info *,
                                              struct rr_simulation *, uint8_t);)
+RR_SERVER_ONLY(void rr_component_player_info_set_slot(
+                   struct rr_component_player_info *,
+                   struct rr_simulation *,
+                   struct rr_component_player_info_petal_slot *, uint8_t,
+                   uint8_t);)
 
 RR_SERVER_ONLY(void rr_component_player_info_write(
                    struct rr_component_player_info *, struct proto_bug *, int,

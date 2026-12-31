@@ -112,6 +112,36 @@ void rr_mouse_event(struct rr_game *this, float x, float y, uint8_t state,
     }
 }
 
+static uint8_t touch_in_mobile_control_area(struct rr_game *this, float x,
+                                            float y)
+{
+    if (!this->is_mobile)
+        return 0;
+    float scale = this->renderer->scale;
+    for (uint8_t pos = 0; pos < RR_MAX_SLOT_COUNT * 2; ++pos)
+    {
+        float half_width = this->loadout_target_width[pos] * scale * 0.75f;
+        float half_height = this->loadout_target_height[pos] * scale * 0.75f;
+        if (half_width > 0 && half_height > 0 &&
+            x >= this->loadout_target_abs_x[pos] - half_width &&
+            x <= this->loadout_target_abs_x[pos] + half_width &&
+            y >= this->loadout_target_abs_y[pos] - half_height &&
+            y <= this->loadout_target_abs_y[pos] + half_height)
+            return 0;
+    }
+    float center_y = this->renderer->height / 2;
+    float dx = x - 200 * scale;
+    float dy = y - center_y;
+    if (dx * dx + dy * dy < 100 * 100 * scale * scale)
+        return 1;
+    dx = x - (this->renderer->width - 250 * scale);
+    if (dx * dx + dy * dy < 100 * 100 * scale * scale)
+        return 1;
+    dx = x - (this->renderer->width - 100 * scale);
+    dy = y - (center_y + 100 * scale);
+    return dx * dx + dy * dy < 50 * 50 * scale * scale;
+}
+
 void rr_touch_event(struct rr_game *this, float x, float y, uint8_t state,
                     uint8_t identifier, uint8_t trusted)
 {
@@ -120,7 +150,27 @@ void rr_touch_event(struct rr_game *this, float x, float y, uint8_t state,
     touch->touch_x = x;
     touch->touch_y = y;
     touch->identifier = identifier;
-    touch->active = state;
+    touch->active = state != 0;
+
+    struct rr_input_data *input = this->input_data;
+    if (state == 1 && !touch_in_mobile_control_area(this, x, y) &&
+        !input->mobile_mouse_touch_active)
+    {
+        input->mobile_mouse_touch_identifier = identifier;
+        input->mobile_mouse_touch_active = 1;
+        rr_mouse_event(this, x, y, 1, 0, trusted);
+    }
+    else if (input->mobile_mouse_touch_active &&
+             input->mobile_mouse_touch_identifier == identifier)
+    {
+        if (state == 0)
+        {
+            rr_mouse_event(this, x, y, 0, 0, trusted);
+            input->mobile_mouse_touch_active = 0;
+        }
+        else if (state == 2)
+            rr_mouse_event(this, x, y, 2, 0, trusted);
+    }
 }
 
 void rr_wheel_event(struct rr_game *this, float delta, uint8_t trusted)
@@ -237,10 +287,6 @@ void rr_main_loop(struct rr_game *this)
                     e.stopPropagation();
                     if (!e.changedTouches.length)
                         return;
-                    const touch = e.changedTouches[0];
-                    _rr_mouse_event($0, touch.clientX * devicePixelRatio,
-                                    touch.clientY * devicePixelRatio, 1, 0,
-                                    +e.isTrusted);
                     for (const t of e.changedTouches)
                         _rr_touch_event($0, t.clientX * devicePixelRatio,
                                         t.clientY * devicePixelRatio, 1,
@@ -254,13 +300,9 @@ void rr_main_loop(struct rr_game *this)
                     e.stopPropagation();
                     if (!e.changedTouches.length)
                         return;
-                    const touch = e.changedTouches[0];
-                    _rr_mouse_event($0, touch.clientX * devicePixelRatio,
-                                    touch.clientY * devicePixelRatio, 2, 0,
-                                    +e.isTrusted);
                     for (const t of e.changedTouches)
                         _rr_touch_event($0, t.clientX * devicePixelRatio,
-                                        t.clientY * devicePixelRatio, 1,
+                                        t.clientY * devicePixelRatio, 2,
                                         t.identifier, +e.isTrusted);
                 },
                 {passive : false});
@@ -271,10 +313,17 @@ void rr_main_loop(struct rr_game *this)
                     e.stopPropagation();
                     if (!e.changedTouches.length)
                         return;
-                    const touch = e.changedTouches[0];
-                    _rr_mouse_event($0, touch.clientX * devicePixelRatio,
-                                    touch.clientY * devicePixelRatio, 0, 0,
-                                    +e.isTrusted);
+                    for (const t of e.changedTouches)
+                        _rr_touch_event($0, t.clientX * devicePixelRatio,
+                                        t.clientY * devicePixelRatio, 0,
+                                        t.identifier, +e.isTrusted);
+                },
+                {passive : false});
+            window.addEventListener(
+                "touchcancel",
+                function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
                     for (const t of e.changedTouches)
                         _rr_touch_event($0, t.clientX * devicePixelRatio,
                                         t.clientY * devicePixelRatio, 0,

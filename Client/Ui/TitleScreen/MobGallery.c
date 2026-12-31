@@ -141,8 +141,7 @@ static uint8_t mob_container_should_show(struct rr_ui_element *this,
                                          struct rr_game *game)
 {
     uint8_t r = game->menu_open == rr_game_menu_gallery &&
-                (!game->simulation_ready || (!game->cache.hide_ui &&
-                                             game->flower_dead));
+                (!game->simulation_ready || !game->cache.hide_ui);
     if (!r && game->menu_open == rr_game_menu_gallery)
         game->menu_open = 0;
     return r;

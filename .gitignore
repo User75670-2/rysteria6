@@ -7,6 +7,7 @@ emsdk/
 rrolf-client.js
 rrolf-client.wasm
 database.json
+database-backups/
 logs.txt
 
 ### Rivet ###

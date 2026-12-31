@@ -90,6 +90,10 @@ static void rr_game_validate_loadout(struct rr_game *this)
         else
             ++this->loadout_counts[id][rarity];
     }
+    if (this->loadout_drag_inventory_reserved &&
+        this->loadout_drag_petal.id != 0)
+        ++this->loadout_counts[this->loadout_drag_petal.id]
+                              [this->loadout_drag_petal.rarity];
 }
 
 static void rr_game_read_account(struct rr_game *this, struct proto_bug *decoder)
@@ -289,13 +293,6 @@ static uint8_t ui_not_hidden_and_simulation_ready(struct rr_ui_element *this,
                                                   struct rr_game *game)
 {
     return !game->cache.hide_ui && game->simulation_ready;
-}
-
-static uint8_t ui_not_hidden_and_player_dead(struct rr_ui_element *this,
-                                             struct rr_game *game)
-{
-    return (!game->cache.hide_ui && game->flower_dead) ||
-            !game->simulation_ready;
 }
 
 static uint8_t socket_ready(struct rr_ui_element *this, struct rr_game *game)
@@ -698,7 +695,7 @@ void rr_game_init(struct rr_game *this)
                             NULL
                         ),
                     -1, 1),
-                ui_not_hidden_and_player_dead),
+                ui_not_hidden),
                 rr_ui_pad(
                     rr_ui_set_justify(
                         rr_ui_chat_bar_init(this),
@@ -1519,10 +1516,12 @@ static void write_serverbound_packet_desktop(struct rr_game *this)
                 key = 189;
             if (n == 12)
                 key = 187;
-            if (rr_bitset_get_bit(this->input_data->keys_pressed_this_tick,
-                                  key) || switch_all)
+            uint8_t key_pressed = rr_bitset_get_bit(
+                this->input_data->keys_pressed_this_tick, key);
+            if (key_pressed || switch_all)
             {
                 proto_bug_write_uint8(&encoder, n, "petal switch");
+                rr_ui_animate_petal_switch(this, n - 1);
                 should_write = 1;
             }
         }
@@ -1586,8 +1585,55 @@ void rr_write_dev_cheat_packets(struct rr_game *this, uint8_t force)
     }
 }
 
+static void rr_game_render_loadout_animation_petal(
+    struct rr_game *game, struct rr_id_rarity_pair petal, float x, float y,
+    float scale)
+{
+    struct rr_renderer_context_state state;
+    rr_renderer_context_state_init(game->renderer, &state);
+    rr_renderer_set_transform(game->renderer, 1, 0, 0, 0, 1, 0);
+    rr_renderer_translate(game->renderer, x, y);
+    rr_renderer_scale(game->renderer, game->renderer->scale * scale);
+    rr_renderer_reset_color_filter(game->renderer);
+    rr_renderer_draw_background(game->renderer, petal.rarity, 1);
+    rr_renderer_draw_petal_with_name(game->renderer, petal.id, petal.rarity);
+    rr_renderer_context_state_free(game->renderer, &state);
+}
+
 void rr_game_tick(struct rr_game *this, float delta)
 {
+    rr_ui_tick_loadout_animations(this, delta);
+    if (this->loadout_drag_active && !this->loadout_drag_canceling &&
+        ((this->input_data->mouse_buttons & 1) ||
+         (this->input_data->mouse_buttons_up_this_tick & 1)))
+        this->loadout_drag_hold_time += delta;
+    if (this->loadout_drag_active && this->loadout_drag_canceling)
+    {
+        this->loadout_drag_return_elapsed += delta;
+        float progress = rr_fclamp(
+            this->loadout_drag_return_elapsed /
+                RR_LOADOUT_DRAG_RETURN_DURATION,
+            0, 1);
+        float remaining = 1 - progress;
+        float eased_progress = 1 - remaining * remaining * remaining;
+        this->loadout_drag_animation = 1 - eased_progress;
+        this->loadout_drag_x =
+            this->loadout_drag_return_start_x +
+            (this->loadout_drag_return_x -
+             this->loadout_drag_return_start_x) *
+                eased_progress;
+        this->loadout_drag_y =
+            this->loadout_drag_return_start_y +
+            (this->loadout_drag_return_y -
+             this->loadout_drag_return_start_y) *
+                eased_progress;
+    }
+    else if (this->loadout_drag_active)
+    {
+        this->loadout_drag_animation = 1;
+        this->loadout_drag_x = this->input_data->mouse_x;
+        this->loadout_drag_y = this->input_data->mouse_y;
+    }
     if (this->ticks_until_text_cache == 0)
     {
         rr_renderer_text_cache_redraw(NULL);
@@ -1830,13 +1876,177 @@ void rr_game_tick(struct rr_game *this, float delta)
         if (this->prev_focused != this->focused && this->prev_focused != NULL)
             this->prev_focused->on_event(this->prev_focused, this);
     }
+    if (this->input_data->mouse_buttons_up_this_tick & 1 &&
+        this->loadout_drag_active && !this->loadout_drag_equipping)
+    {
+        float inventory_source_half_size = 30 * this->renderer->scale;
+        if (this->loadout_drag_source == 0 &&
+            this->loadout_drag_source_element != NULL &&
+            fabsf(this->input_data->mouse_x - this->loadout_drag_return_x) <
+                inventory_source_half_size &&
+            fabsf(this->input_data->mouse_y - this->loadout_drag_return_y) <
+                inventory_source_half_size)
+        {
+            if (!rr_ui_equip_inventory_petal(
+                    this, this->loadout_drag_petal.id,
+                    this->loadout_drag_petal.rarity))
+            {
+                this->loadout_drag_active = 0;
+                this->loadout_drag_source_element = NULL;
+            }
+        }
+        else
+        {
+            uint8_t target_pos = RR_MAX_SLOT_COUNT * 2;
+            float nearest_target_distance = 0;
+            for (uint8_t pos = 0; pos < RR_MAX_SLOT_COUNT * 2; ++pos)
+            {
+                if (this->loadout_target_width[pos] <= 0 ||
+                    this->loadout_target_height[pos] <= 0)
+                    continue;
+                float dx = fabsf(this->input_data->mouse_x -
+                                 this->loadout_target_abs_x[pos]);
+                float dy = fabsf(this->input_data->mouse_y -
+                                 this->loadout_target_abs_y[pos]);
+                float half_width = this->loadout_target_width[pos] *
+                                   this->renderer->scale * 0.75f;
+                float half_height = this->loadout_target_height[pos] *
+                                    this->renderer->scale * 0.75f;
+                float target_distance = dx * dx + dy * dy;
+                if (dx < half_width && dy < half_height &&
+                    (target_pos == RR_MAX_SLOT_COUNT * 2 ||
+                     target_distance < nearest_target_distance))
+                {
+                    target_pos = pos;
+                    nearest_target_distance = target_distance;
+                }
+            }
+            if (target_pos < RR_MAX_SLOT_COUNT * 2)
+                rr_ui_apply_loadout_drag(this, target_pos);
+            else
+                rr_ui_return_loadout_drag_to_inventory(this);
+        }
+    }
     this->block_ui_input = 0;
     this->block_fov_adjustment = 0;
     rr_ui_container_refactor(this->window, this);
     rr_ui_render_element(this->window, this);
+    for (uint16_t i = 0; i < RR_LOADOUT_ANIMATION_COUNT; ++i)
+    {
+        struct rr_game_loadout_animation const *animation =
+            &this->loadout_animations[i];
+        if (!animation->active || !animation->started)
+            continue;
+        float progress = rr_fclamp(
+            animation->elapsed / RR_LOADOUT_DRAG_RETURN_DURATION, 0, 1);
+        float remaining = 1 - progress;
+        float eased_progress = 1 - remaining * remaining * remaining;
+        if (animation->has_source_petal)
+            rr_game_render_loadout_animation_petal(
+                this, animation->source_petal,
+                animation->source_x +
+                    (animation->target_x - animation->source_x) *
+                        eased_progress,
+                animation->source_y +
+                    (animation->target_y - animation->source_y) *
+                        eased_progress,
+                rr_lerp(animation->source_scale, animation->target_scale,
+                        eased_progress));
+        if (animation->has_target_petal)
+            rr_game_render_loadout_animation_petal(
+                this, animation->target_petal,
+                animation->target_x +
+                    (animation->source_x - animation->target_x) *
+                        eased_progress,
+                animation->target_y +
+                    (animation->source_y - animation->target_y) *
+                        eased_progress,
+                rr_lerp(animation->target_scale, animation->source_scale,
+                        eased_progress));
+    }
+    if (this->loadout_drag_active && this->loadout_drag_swap_active)
+    {
+        float progress = rr_fclamp(
+            this->loadout_drag_return_elapsed /
+                RR_LOADOUT_DRAG_RETURN_DURATION,
+            0, 1);
+        float remaining = 1 - progress;
+        float eased_progress = 1 - remaining * remaining * remaining;
+        float x = this->loadout_drag_swap_start_x +
+                  (this->loadout_drag_swap_return_x -
+                   this->loadout_drag_swap_start_x) *
+                      eased_progress;
+        float y = this->loadout_drag_swap_start_y +
+                  (this->loadout_drag_swap_return_y -
+                   this->loadout_drag_swap_start_y) *
+                      eased_progress;
+        float start_scale =
+            this->loadout_target_width[this->loadout_drag_pos] / 60.0f;
+        float end_scale =
+            this->loadout_target_width[this->loadout_drag_source_pos] / 60.0f;
+        float petal_scale = rr_lerp(start_scale, end_scale, eased_progress);
+        struct rr_renderer_context_state state;
+        rr_renderer_context_state_init(this->renderer, &state);
+        rr_renderer_set_transform(this->renderer, 1, 0, 0, 0, 1, 0);
+        rr_renderer_translate(this->renderer, x, y);
+        rr_renderer_scale(this->renderer, this->renderer->scale * petal_scale);
+        rr_renderer_reset_color_filter(this->renderer);
+        rr_renderer_draw_background(
+            this->renderer, this->loadout_drag_swap_petal.rarity, 1);
+        rr_renderer_draw_petal_with_name(
+            this->renderer, this->loadout_drag_swap_petal.id,
+            this->loadout_drag_swap_petal.rarity);
+        rr_renderer_context_state_free(this->renderer, &state);
+    }
+    if (this->loadout_drag_active && this->loadout_drag_has_petal)
+    {
+        struct rr_renderer_context_state state;
+        rr_renderer_context_state_init(this->renderer, &state);
+        rr_renderer_set_transform(this->renderer, 1, 0, 0, 0, 1, 0);
+        rr_renderer_translate(this->renderer, this->loadout_drag_x,
+                              this->loadout_drag_y);
+        float drag_scale;
+        if (this->loadout_drag_equipping)
+        {
+            float start_scale =
+                this->loadout_drag_click_swapping
+                    ? this->loadout_target_width
+                          [this->loadout_drag_source_pos] /
+                          60.0f
+                    : 1.25f;
+            float end_scale =
+                this->loadout_target_width[this->loadout_drag_pos] / 60.0f;
+            drag_scale = rr_lerp(
+                start_scale, end_scale, 1 - this->loadout_drag_animation);
+        }
+        else
+            drag_scale = 1.25f * this->loadout_drag_animation;
+        rr_renderer_scale(
+            this->renderer, this->renderer->scale * drag_scale);
+        if (this->loadout_drag_equipping)
+            rr_renderer_reset_color_filter(this->renderer);
+        rr_renderer_draw_background(
+            this->renderer, this->loadout_drag_petal.rarity, 1);
+        rr_renderer_draw_petal_with_name(
+            this->renderer, this->loadout_drag_petal.id,
+            this->loadout_drag_petal.rarity);
+        rr_renderer_context_state_free(this->renderer, &state);
+    }
     rr_dom_set_cursor(this->cursor);
     rr_game_crafting_tick(this, delta);
     rr_game_autocraft_tick(this, delta);
+    if (this->loadout_drag_canceling &&
+        this->loadout_drag_return_elapsed >=
+            RR_LOADOUT_DRAG_RETURN_DURATION)
+    {
+        rr_ui_release_inventory_drag_reservation(this);
+        this->loadout_drag_active = 0;
+        this->loadout_drag_canceling = 0;
+        this->loadout_drag_equipping = 0;
+        this->loadout_drag_click_swapping = 0;
+        this->loadout_drag_swap_active = 0;
+        this->loadout_drag_source_element = NULL;
+    }
 #ifndef __EMSCRIPTEN__
     lws_service(this->socket.socket_context, -1);
 #endif

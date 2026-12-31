@@ -148,6 +148,35 @@ void rr_component_player_info_petal_swap(struct rr_component_player_info *this,
     this->protocol_state |= state_flags_petals;
 }
 
+void rr_component_player_info_set_slot(
+    struct rr_component_player_info *this, struct rr_simulation *simulation,
+    struct rr_component_player_info_petal_slot *slot, uint8_t id,
+    uint8_t rarity)
+{
+    for (uint32_t i = 0; i < slot->count; ++i)
+    {
+        EntityHash entity = slot->petals[i].entity_hash;
+        if (entity != RR_NULL_ENTITY && rr_simulation_has_entity(simulation, entity) &&
+            !rr_simulation_has_player_info(simulation, entity) &&
+            !rr_simulation_has_flower(simulation, entity))
+            rr_simulation_request_entity_deletion(simulation, entity);
+        slot->petals[i].entity_hash = RR_NULL_ENTITY;
+    }
+
+    slot->id = id;
+    slot->rarity = rarity;
+    slot->count = RR_PETAL_DATA[id].count[rarity];
+    slot->client_cooldown = 0;
+    slot->client_health = 255;
+    for (uint32_t i = 0; i < slot->count; ++i)
+    {
+        slot->petals[i].entity_hash = RR_NULL_ENTITY;
+        slot->petals[i].cooldown_ticks =
+            rr_petal_get_cooldown(id, rarity) + 25;
+    }
+    this->protocol_state |= state_flags_petals;
+}
+
 void rr_component_player_info_write(struct rr_component_player_info *this,
                                     struct proto_bug *encoder, int is_creation,
                                     struct rr_component_player_info *client)

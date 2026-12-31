@@ -27,6 +27,7 @@
 #include <Shared/pb.h>
 
 #define RR_DEBUG_POLL_SIZE 10
+#define RR_LOADOUT_ANIMATION_COUNT (RR_MAX_SLOT_COUNT * 16)
 
 enum rr_game_menu
 {
@@ -109,6 +110,26 @@ struct rr_game_cache
     char nickname[128];
 };
 
+struct rr_game_loadout_animation
+{
+    uint8_t active;
+    uint8_t started;
+    uint8_t source_pos;
+    uint8_t target_pos;
+    uint8_t has_source_petal;
+    uint8_t has_target_petal;
+    struct rr_id_rarity_pair source_petal;
+    struct rr_id_rarity_pair target_petal;
+    float source_x;
+    float source_y;
+    float target_x;
+    float target_y;
+    float source_scale;
+    float target_scale;
+    float elapsed;
+    uint32_t order;
+};
+
 struct rr_game_squad
 {
     struct rr_squad_member squad_members[RR_SQUAD_MEMBER_COUNT];
@@ -148,6 +169,43 @@ struct rr_game
     struct rr_game_debug_info debug_info;
     struct rr_game_chat chat;
     struct rr_game_cache cache;
+    uint8_t loadout_drag_active;
+    uint8_t loadout_drag_source;
+    uint8_t loadout_drag_pos;
+    uint8_t loadout_drag_source_pos;
+    uint8_t loadout_drag_canceling;
+    uint8_t loadout_drag_has_petal;
+    uint8_t loadout_drag_inventory_reserved;
+    uint8_t loadout_drag_equipping;
+    uint8_t loadout_drag_click_swapping;
+    uint8_t loadout_drag_swap_active;
+    struct rr_id_rarity_pair loadout_drag_petal;
+    struct rr_id_rarity_pair loadout_drag_swap_petal;
+    struct rr_ui_element *loadout_drag_source_element;
+    float loadout_drag_hold_time;
+    float loadout_drag_animation;
+    float loadout_drag_x;
+    float loadout_drag_y;
+    float loadout_drag_return_x;
+    float loadout_drag_return_y;
+    float loadout_drag_return_start_x;
+    float loadout_drag_return_start_y;
+    float loadout_drag_return_elapsed;
+    float loadout_drag_swap_start_x;
+    float loadout_drag_swap_start_y;
+    float loadout_drag_swap_return_x;
+    float loadout_drag_swap_return_y;
+    float loadout_target_abs_x[RR_MAX_SLOT_COUNT * 2];
+    float loadout_target_abs_y[RR_MAX_SLOT_COUNT * 2];
+    float loadout_target_width[RR_MAX_SLOT_COUNT * 2];
+    float loadout_target_height[RR_MAX_SLOT_COUNT * 2];
+    uint8_t loadout_update_pending_slots[RR_MAX_SLOT_COUNT * 2];
+    struct rr_game_loadout_animation
+        loadout_animations[RR_LOADOUT_ANIMATION_COUNT];
+    uint32_t loadout_animation_order;
+    float inventory_toggle_abs_x;
+    float inventory_toggle_abs_y;
+    uint8_t inventory_toggle_position_valid;
     struct rr_game_squad squad;
     struct rr_dev_cheats dev_cheats;
     struct rr_game_squad other_squads[RR_SQUAD_COUNT];
@@ -226,6 +284,9 @@ struct rr_game
     char connect_code[16];
     char afk_challenge[7];
 };
+
+#define RR_LOADOUT_DRAG_HOLD_THRESHOLD 0.15f
+#define RR_LOADOUT_DRAG_RETURN_DURATION 0.2f
 
 void rr_game_init(struct rr_game *);
 void rr_game_tick(struct rr_game *, float);

@@ -54,6 +54,7 @@ enum rr_serverbound_packet_header
     rr_serverbound_chat_block,
     rr_serverbound_dev_cheat,
     rr_serverbound_biome_switch,
+    rr_serverbound_loadout_update,
 };
 
 enum rr_clientbound_packet_header
@@ -109,6 +110,14 @@ enum rr_rarity_id
     rr_rarity_id_atomic,
     rr_rarity_id_max
 };
+
+static inline float rr_petal_crest_fov_bonus(uint8_t rarity)
+{
+    float denominator = 1.0f - 0.1f * rarity;
+    if (denominator < 0.05f)
+        denominator = 0.05f;
+    return 1.0f / denominator - 1.0f;
+}
 
 enum rr_petal_id
 {

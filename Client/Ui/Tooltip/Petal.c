@@ -19,6 +19,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include <Client/Game.h>
 #include <Client/Ui/Engine.h>
@@ -48,6 +49,14 @@
                     diminish_factor *= 0.5;                                    \
         }                                                                      \
     }
+
+static void format_cooldown_component(char *text, float cooldown)
+{
+    snprintf(text, 16, "%.2f", cooldown);
+    size_t length = strlen(text);
+    if (length > 0 && text[length - 1] == '0')
+        text[length - 1] = 0;
+}
 
 static void get_cooldown(struct rr_ui_element *this, struct rr_game *game)
 {
@@ -85,23 +94,51 @@ static void get_cooldown(struct rr_ui_element *this, struct rr_game *game)
     if (cooldown == 0)
         cd[0] = 0;
     else if (id == rr_petal_id_bubble)
-        sprintf(cd, "↻ %.1fs", cooldown * 0.04f / reload_speed);
+    {
+        char first[16];
+        format_cooldown_component(first, cooldown * 0.04f / reload_speed);
+        sprintf(cd, "↻ %ss", first);
+    }
     else if (id == rr_petal_id_seed)
-        sprintf(cd, "↻ %.1f + %.1f + %.1fs",
-                (cooldown * 2 / 5) * 0.1 / reload_speed,
-                (RR_PETAL_DATA[id].secondary_cooldown * 2 / 5) * 0.1,
-                RR_PETAL_RARITY_SCALE[rarity].seed_cooldown);
+    {
+        char first[16];
+        char second[16];
+        char third[16];
+        format_cooldown_component(first,
+                                  (cooldown * 2 / 5) * 0.1 / reload_speed);
+        format_cooldown_component(
+            second, (RR_PETAL_DATA[id].secondary_cooldown * 2 / 5) * 0.1);
+        format_cooldown_component(
+            third, RR_PETAL_RARITY_SCALE[rarity].seed_cooldown);
+        sprintf(cd, "↻ %s + %s + %ss", first, second, third);
+    }
     else if (id == rr_petal_id_nest)
-        sprintf(cd, "↻ %.1f + %.1f + %.1fs",
-                (cooldown * 2 / 5) * 0.1 / reload_speed,
-                (RR_PETAL_DATA[id].secondary_cooldown * 2 / 5) * 0.1, 5.0);
+    {
+        char first[16];
+        char second[16];
+        format_cooldown_component(first,
+                                  (cooldown * 2 / 5) * 0.1 / reload_speed);
+        format_cooldown_component(
+            second, (RR_PETAL_DATA[id].secondary_cooldown * 2 / 5) * 0.1);
+        sprintf(cd, "↻ %s + %s + 5s", first, second);
+    }
     else if (RR_PETAL_DATA[id].secondary_cooldown > 0)
-        sprintf(cd, "↻ %.1f + %.1fs",
-                (cooldown * 2 / 5) * 0.1 / reload_speed,
-                (RR_PETAL_DATA[id].secondary_cooldown * 2 / 5) * 0.1);
+    {
+        char first[16];
+        char second[16];
+        format_cooldown_component(first,
+                                  (cooldown * 2 / 5) * 0.1 / reload_speed);
+        format_cooldown_component(
+            second, (RR_PETAL_DATA[id].secondary_cooldown * 2 / 5) * 0.1);
+        sprintf(cd, "↻ %s + %ss", first, second);
+    }
     else
-        sprintf(cd, "↻ %.1fs",
-                (cooldown * 2 / 5) * 0.1 / reload_speed);
+    {
+        char first[16];
+        format_cooldown_component(first,
+                                  (cooldown * 2 / 5) * 0.1 / reload_speed);
+        sprintf(cd, "↻ %ss", first);
+    }
 }
 
 static void get_count(struct rr_ui_element *this, struct rr_game *game)
@@ -137,7 +174,7 @@ static void get_fov_increase(struct rr_ui_element *this, struct rr_game *game)
 {
     calculate_diminish_factor
     sprintf(extra, "%.0f%%",
-            (100 / (1 - 0.1 * rarity) - 100) * diminish_factor);
+            100 * rr_petal_crest_fov_bonus(rarity) * diminish_factor);
 }
 
 static void get_range_increase(struct rr_ui_element *this, struct rr_game *game)

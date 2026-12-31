@@ -663,6 +663,89 @@ static int handle_lws_event(struct rr_server *this, struct lws *ws,
             }
             break;
         }
+        case rr_serverbound_loadout_update:
+        {
+            if (client->player_info == NULL || !client->in_squad)
+                break;
+            uint8_t loadout_count =
+                proto_bug_read_uint8(&encoder, "loadout count");
+            struct rr_squad_member *member =
+                rr_squad_get_client_slot(this, client);
+            if (member == NULL ||
+                loadout_count != client->player_info->slot_count ||
+                loadout_count > RR_MAX_SLOT_COUNT)
+            {
+                fputs("rejected malformed loadout update\n", stderr);
+                break;
+            }
+
+            struct rr_id_rarity_pair loadout[RR_MAX_SLOT_COUNT * 2] = {0};
+            uint32_t available[rr_petal_id_max][rr_rarity_id_max];
+            memcpy(available, client->inventory, sizeof available);
+            uint8_t invalid = 0;
+            for (uint8_t i = 0; i < loadout_count; ++i)
+            {
+                struct rr_id_rarity_pair *primary = &loadout[i];
+                struct rr_id_rarity_pair *secondary =
+                    &loadout[i + RR_MAX_SLOT_COUNT];
+                primary->id = proto_bug_read_uint8(&encoder, "primary id");
+                primary->rarity =
+                    proto_bug_read_uint8(&encoder, "primary rarity");
+                secondary->id =
+                    proto_bug_read_uint8(&encoder, "secondary id");
+                secondary->rarity =
+                    proto_bug_read_uint8(&encoder, "secondary rarity");
+                if (primary->id >= rr_petal_id_max ||
+                    primary->rarity >= rr_rarity_id_max ||
+                    secondary->id >= rr_petal_id_max ||
+                    secondary->rarity >= rr_rarity_id_max)
+                {
+                    invalid = 1;
+                    continue;
+                }
+                struct rr_id_rarity_pair *pairs[] = {primary, secondary};
+                for (uint8_t pair = 0; pair < 2; ++pair)
+                {
+                    struct rr_id_rarity_pair *item = pairs[pair];
+                    if (item->id == 0)
+                        continue;
+                    if (available[item->id][item->rarity] == 0)
+                        invalid = 1;
+                    else
+                        --available[item->id][item->rarity];
+                }
+            }
+            if (invalid)
+            {
+                fputs("rejected loadout update with unavailable petals\n",
+                      stderr);
+                break;
+            }
+
+            for (uint8_t i = 0; i < loadout_count; ++i)
+            {
+                struct rr_component_player_info_petal_slot *primary =
+                    &client->player_info->slots[i];
+                struct rr_component_player_info_petal_slot *secondary =
+                    &client->player_info->secondary_slots[i];
+                member->loadout[i] = loadout[i];
+                member->loadout[i + RR_MAX_SLOT_COUNT] =
+                    loadout[i + RR_MAX_SLOT_COUNT];
+                if (primary->id != loadout[i].id ||
+                    primary->rarity != loadout[i].rarity)
+                    rr_component_player_info_set_slot(
+                        client->player_info, &this->simulation, primary,
+                        loadout[i].id, loadout[i].rarity);
+                struct rr_id_rarity_pair *secondary_loadout =
+                    &loadout[i + RR_MAX_SLOT_COUNT];
+                if (secondary->id != secondary_loadout->id ||
+                    secondary->rarity != secondary_loadout->rarity)
+                    rr_component_player_info_set_slot(
+                        client->player_info, &this->simulation, secondary,
+                        secondary_loadout->id, secondary_loadout->rarity);
+            }
+            break;
+        }
         case rr_serverbound_squad_join:
         {
             if (client->ticks_to_next_squad_action > 0)

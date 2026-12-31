@@ -40,6 +40,8 @@ struct rr_input_data
     uint32_t keycodes_length;
     struct rr_input_touch touches[16];
     uint8_t touch_length;
+    uint8_t mobile_mouse_touch_identifier;
+    uint8_t mobile_mouse_touch_active;
     uint8_t mouse_buttons;
     uint8_t mouse_state;
     // c version of addeventlistener("mouse")

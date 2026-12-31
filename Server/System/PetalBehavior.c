@@ -730,8 +730,8 @@ static void petal_modifiers(struct rr_simulation *simulation,
         else if (data->id == rr_petal_id_crest)
         {
             ++crest_count;
-            fov_bonus += (1 / (1 - 0.1 * slot->rarity) - 1) *
-                             crest_diminish_factor;
+            fov_bonus += rr_petal_crest_fov_bonus(slot->rarity) *
+                         crest_diminish_factor;
             crest_diminish_factor *= 0.5;
         }
         else if (data->id == rr_petal_id_droplet)

@@ -275,7 +275,7 @@ static const struct zone garden_zone_positions[] = {
     {17, 6, 3, 3, ant_centi_zone},
     {27, 11, 2, 5, spider_lanternfly_zone},
     {25, 0, 3, 4, hornet_pter_zone},
-    {34, 7, 2, 3, dragonfly_quetz_zone},
+    // {34, 7, 2, 3, dragonfly_quetz_zone},
     {38, 19, 2, 4, hornet_bee_zone},
     {30, 29, 2, 3, lanternfly_centi},
     {14, 0, 1, 3, dragonfly_spider},

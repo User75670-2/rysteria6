@@ -207,6 +207,12 @@ extern struct rr_ui_element *rr_ui_inventory_container_init();
 extern struct rr_ui_element *rr_ui_title_screen_loadout_button_init(uint8_t);
 extern struct rr_ui_element *rr_ui_loadout_button_init(uint8_t);
 extern struct rr_ui_element *rr_ui_secondary_loadout_button_init(uint8_t);
+void rr_ui_apply_loadout_drag(struct rr_game *, uint8_t);
+void rr_ui_return_loadout_drag_to_inventory(struct rr_game *);
+void rr_ui_animate_petal_switch(struct rr_game *, uint8_t);
+void rr_ui_tick_loadout_animations(struct rr_game *, float);
+void rr_ui_release_inventory_drag_reservation(struct rr_game *);
+uint8_t rr_ui_equip_inventory_petal(struct rr_game *, uint8_t, uint8_t);
 
 extern struct rr_ui_element *rr_ui_rivet_container_init(struct rr_game *);
 extern struct rr_ui_element *rr_ui_account_container_init(struct rr_game *);
