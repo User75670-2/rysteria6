@@ -53,6 +53,7 @@ extern "C"
         float transform_matrix[6];
         struct rr_renderer_filter filter;
         float global_alpha;
+        float saturation;
     };
 
     struct rr_renderer

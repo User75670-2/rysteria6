@@ -26,7 +26,7 @@
 // head, body, legs, tail, IN THAT ORDER
 
 struct rr_renderer_spritesheet mob_sprites[rr_mob_id_max];
-struct rr_renderer_spritesheet friendly_mob_sprites[23];
+struct rr_renderer_spritesheet friendly_mob_sprites[rr_mob_id_max];
 void render_sprite(struct rr_renderer *renderer, uint8_t id, uint32_t pos,
                    uint8_t flags)
 {
@@ -100,6 +100,9 @@ void render_sprite(struct rr_renderer *renderer, uint8_t id, uint32_t pos,
                                          pos);
             else if (id == rr_mob_id_coral)
                 render_sprite_from_cache(renderer, &friendly_mob_sprites[22],
+                                         pos);
+            else if (id == rr_mob_id_fish)
+                render_sprite_from_cache(renderer, &friendly_mob_sprites[23],
                                          pos);
             else if (id == rr_mob_id_meteor)
                 render_sprite_from_cache(renderer, &friendly_mob_sprites[1],
@@ -184,6 +187,29 @@ void rr_renderer_draw_mob(struct rr_renderer *renderer, uint8_t id,
     case rr_mob_id_coral:
         rr_renderer_scale(renderer, 0.4f);
         render_sprite(renderer, id, 0, flags);
+        break;
+    case rr_mob_id_fish:
+        rr_renderer_scale(renderer, 0.65f);
+        rr_renderer_rotate(renderer, M_PI / 2);
+        rr_renderer_context_state_init(renderer, &state);
+        rr_renderer_translate(renderer, 8.76, -24.16);
+        rr_renderer_rotate(renderer, animation_tick * 0.1f);
+        rr_renderer_translate(renderer, -8.76, 24.16);
+        rr_fish_fin1_draw(renderer);
+        rr_renderer_context_state_free(renderer, &state);
+        rr_renderer_context_state_init(renderer, &state);
+        rr_renderer_translate(renderer, -13.84, -24.16);
+        rr_renderer_rotate(renderer, -(animation_tick * 0.1f));
+        rr_renderer_translate(renderer, 13.84, 24.16);
+        rr_fish_fin2_draw(renderer);
+        rr_renderer_context_state_free(renderer, &state);
+        rr_renderer_context_state_init(renderer, &state);
+        rr_renderer_translate(renderer, -3.02, 28.62);
+        rr_renderer_rotate(renderer, animation_tick * 0.05f);
+        rr_renderer_translate(renderer, 3.02, -28.62);
+        rr_fish_tail_draw(renderer);
+        rr_renderer_context_state_free(renderer, &state);
+        rr_fish_draw(renderer);
         break;
     case rr_mob_id_pteranodon:
         rr_renderer_scale(renderer, 0.15f);
@@ -527,7 +553,6 @@ static void rr_coral_draw(struct rr_renderer *renderer)
     rr_renderer_stroke(renderer);
 }
 
-
 void rr_renderer_mob_cache_init()
 {
     rr_renderer_spritesheet_init(
@@ -624,6 +649,10 @@ void rr_renderer_mob_cache_init()
         &friendly_mob_sprites[21], friendly_mask, 256, 256, rr_bubble_draw, 0);
     rr_renderer_spritesheet_init(
         &friendly_mob_sprites[22], friendly_mask, 256, 256, rr_coral_draw, 0);
+    rr_renderer_spritesheet_init(
+        &friendly_mob_sprites[23], friendly_mask, 320, 280,
+        rr_fish_tail_draw, 320, 280, rr_fish_fin1_draw, 320, 280,
+        rr_fish_fin2_draw, 320, 280, rr_fish_draw, 0);
         
     rr_renderer_spritesheet_init(&mob_sprites[2], NULL, 672, 672, rr_fern_draw,
                                  0);
@@ -718,4 +747,8 @@ void rr_renderer_mob_cache_init()
         &mob_sprites[21], NULL, 256, 256, rr_bubble_draw, 0);
     rr_renderer_spritesheet_init(
         &mob_sprites[22], NULL, 256, 256, rr_coral_draw, 0);
+    rr_renderer_spritesheet_init(
+        &mob_sprites[23], NULL, 320, 280, rr_fish_tail_draw, 320, 280,
+        rr_fish_fin1_draw, 320, 280, rr_fish_fin2_draw, 320, 280,
+        rr_fish_draw, 0);
 }

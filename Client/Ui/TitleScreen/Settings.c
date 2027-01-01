@@ -146,6 +146,68 @@ static uint8_t settings_container_should_show(struct rr_ui_element *this,
            (!game->cache.hide_ui || !game->simulation_ready);
 }
 
+static void beta_tester_toggle_on_event(struct rr_ui_element *this,
+                                        struct rr_game *game)
+{
+    if (game->input_data->mouse_buttons_up_this_tick & 1)
+    {
+        game->beta_dev_enabled ^= 1;
+        if (!game->beta_dev_enabled)
+        {
+            game->dev_cheats.invisible = 0;
+            game->dev_cheats.invulnerable = 0;
+            game->dev_cheats.no_aggro = 0;
+            game->dev_cheats.no_wall_collision = 0;
+            game->dev_cheats.no_collision = 0;
+            game->dev_cheats.no_grid_influence = 0;
+            game->dev_cheats.speed_percent = 0;
+            game->dev_cheats.fov_percent = 0;
+        }
+        if (game->beta_dev_enabled &&
+            (game->beta_biome_mask & (1 << game->selected_biome)) == 0)
+        {
+            for (uint8_t biome = 0; biome < rr_biome_id_max; ++biome)
+                if (game->beta_biome_mask & (1 << biome))
+                {
+                    rr_game_set_biome(game, biome);
+                    break;
+                }
+        }
+        else if (!game->beta_dev_enabled &&
+                 (game->beta_biome_mask & (1 << game->selected_biome)) != 0)
+        {
+            rr_game_set_biome(game, rr_biome_id_hell_creek);
+        }
+        rr_game_send_beta_tester_toggle(game);
+    }
+    game->cursor = rr_game_cursor_pointer;
+}
+
+static uint8_t beta_tester_toggle_should_show(struct rr_ui_element *this,
+                                              struct rr_game *game);
+
+static struct rr_ui_element *beta_tester_toggle_init(struct rr_game *game)
+{
+    struct rr_ui_element *this =
+        rr_ui_set_fill_stroke(
+        rr_ui_h_container_init(rr_ui_container_init(), 0, 10,
+                               rr_ui_toggle_box_init(&game->beta_dev_enabled),
+                               rr_ui_text_init("Beta tester mode", 15,
+                                               0xffffffff),
+                               NULL),
+        0xff994444, 0xff773333);
+    this->should_show = beta_tester_toggle_should_show;
+    struct rr_ui_element *toggle = this->elements.start[0];
+    toggle->on_event = beta_tester_toggle_on_event;
+    return this;
+}
+
+static uint8_t beta_tester_toggle_should_show(struct rr_ui_element *this,
+                                              struct rr_game *game)
+{
+    return game->is_beta_tester && !game->simulation_ready;
+}
+
 static void settings_container_animate(struct rr_ui_element *this,
                                        struct rr_game *game)
 {
@@ -395,6 +457,7 @@ struct rr_ui_element *rr_ui_settings_container_init(struct rr_game *game)
                                                 0xffffffff),
                                 NULL),
                             -1, -1),
+                        beta_tester_toggle_init(game),
                         NULL),
                     -1, -1),
                 50),

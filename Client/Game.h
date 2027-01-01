@@ -69,6 +69,7 @@ struct rr_game_crafting_data
     uint32_t temp_attempts;
     double temp_xp;
     uint8_t autocraft;
+    uint8_t shift_select;
 };
 
 struct rr_game_chat_message
@@ -183,6 +184,7 @@ struct rr_game
     struct rr_id_rarity_pair loadout_drag_swap_petal;
     struct rr_ui_element *loadout_drag_source_element;
     float loadout_drag_hold_time;
+    float loadout_drag_rotation;
     float loadout_drag_animation;
     float loadout_drag_x;
     float loadout_drag_y;
@@ -252,6 +254,8 @@ struct rr_game
     uint32_t inventory[rr_petal_id_max][rr_rarity_id_max];
     uint32_t failed_crafts[rr_petal_id_max][rr_rarity_id_max];
     uint8_t loadout_counts[rr_petal_id_max][rr_rarity_id_max];
+    float inventory_abs_x[rr_petal_id_max][rr_rarity_id_max];
+    float inventory_abs_y[rr_petal_id_max][rr_rarity_id_max];
     EntityIdx player_infos[RR_SQUAD_MEMBER_COUNT];
     uint64_t dev_flag;
     float lerp_delta;
@@ -268,7 +272,11 @@ struct rr_game
     uint8_t logged_in : 1;
     uint8_t account_linked : 1;
     uint8_t is_dev : 1;
+    uint8_t is_developer_account : 1;
+    uint8_t is_beta_tester : 1;
     uint8_t text_input_focused : 1;
+    uint8_t beta_dev_enabled;
+    uint8_t beta_biome_mask;
     uint8_t socket_error;
     uint8_t menu_open;
     uint8_t ticks_until_text_cache;
@@ -291,6 +299,7 @@ struct rr_game
 void rr_game_init(struct rr_game *);
 void rr_game_tick(struct rr_game *, float);
 void rr_game_connect_socket(struct rr_game *);
+void rr_game_send_beta_tester_toggle(struct rr_game *);
 void rr_game_set_biome(struct rr_game *, uint8_t);
 void rr_simulation_read_binary(struct rr_game *, struct proto_bug *);
 void rr_write_dev_cheat_packets(struct rr_game *, uint8_t);

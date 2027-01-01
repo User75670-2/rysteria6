@@ -535,7 +535,8 @@ static void crafting_inventory_button_on_event(struct rr_ui_element *this,
                     data->count = rr_game_get_adjusted_inventory_count(
                         game, data->id, data->rarity);
                 }
-                if (rr_bitset_get_bit(game->input_data->keys_pressed, 16))
+                if (game->crafting_data.shift_select ||
+                    rr_bitset_get_bit(game->input_data->keys_pressed, 16))
                     game->crafting_data.count += data->count;
                 else if (game->crafting_data.count < PETALS_PER_CRAFT)
                     game->crafting_data.count +=
@@ -706,6 +707,8 @@ struct rr_ui_element *rr_ui_crafting_container_init(struct rr_game *game)
                         rr_ui_container_init(), 0, 10,
                         rr_ui_text_init("Autocraft", 14, 0xffffffff),
                         toggle_autocraft_button_init(game),
+                        rr_ui_text_init("Shift select", 14, 0xffffffff),
+                        rr_ui_toggle_box_init(&game->crafting_data.shift_select),
                         NULL),
                     NULL),
                 -1, 1),

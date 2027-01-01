@@ -54,8 +54,6 @@
 
 void rr_game_set_biome(struct rr_game *this, uint8_t biome)
 {
-    if (biome == rr_biome_id_ocean && !this->is_dev)
-        return;
     if (biome != rr_biome_id_hell_creek && biome != rr_biome_id_garden &&
         biome != rr_biome_id_ocean)
         return;
@@ -517,9 +515,9 @@ void rr_game_init(struct rr_game *this)
                                             rr_ui_biome_button_init(
                                                 "Garden", 0xff55cc66,
                                                 rr_biome_id_garden),
-                                            rr_ui_biome_button_init(
-                                                "Ocean", 0xff165d76,
-                                                rr_biome_id_ocean),
+                                                            rr_ui_biome_button_init(
+                                                                "Ocean", 0xff165d76,
+                                                                rr_biome_id_ocean),
                                             NULL),
                                         simulation_not_ready),
                                     rr_ui_h_container_init(
@@ -574,6 +572,7 @@ void rr_game_init(struct rr_game *this)
                     ),
                     rr_ui_level_bar_init(400),
                     rr_ui_h_container_init(rr_ui_container_init(), 0, 15,
+                        rr_ui_text_init("[X]", 18, 0xffffffff),
                         rr_ui_title_screen_loadout_button_init(0),
                         rr_ui_title_screen_loadout_button_init(1),
                         rr_ui_title_screen_loadout_button_init(2),
@@ -586,21 +585,22 @@ void rr_game_init(struct rr_game *this)
                         rr_ui_title_screen_loadout_button_init(9),
                         rr_ui_title_screen_loadout_button_init(10),
                         rr_ui_title_screen_loadout_button_init(11),
+                        rr_ui_text_init("[X]", 18, 0x00000000),
                         NULL
                     ),
                     rr_ui_h_container_init(rr_ui_container_init(), 0, 15,
-                        rr_ui_title_screen_loadout_button_init(12),
-                        rr_ui_title_screen_loadout_button_init(13),
-                        rr_ui_title_screen_loadout_button_init(14),
-                        rr_ui_title_screen_loadout_button_init(15),
-                        rr_ui_title_screen_loadout_button_init(16),
-                        rr_ui_title_screen_loadout_button_init(17),
-                        rr_ui_title_screen_loadout_button_init(18),
-                        rr_ui_title_screen_loadout_button_init(19),
-                        rr_ui_title_screen_loadout_button_init(20),
-                        rr_ui_title_screen_loadout_button_init(21),
-                        rr_ui_title_screen_loadout_button_init(22),
-                        rr_ui_title_screen_loadout_button_init(23),
+                        rr_ui_title_screen_secondary_loadout_button_init(0),
+                        rr_ui_title_screen_secondary_loadout_button_init(1),
+                        rr_ui_title_screen_secondary_loadout_button_init(2),
+                        rr_ui_title_screen_secondary_loadout_button_init(3),
+                        rr_ui_title_screen_secondary_loadout_button_init(4),
+                        rr_ui_title_screen_secondary_loadout_button_init(5),
+                        rr_ui_title_screen_secondary_loadout_button_init(6),
+                        rr_ui_title_screen_secondary_loadout_button_init(7),
+                        rr_ui_title_screen_secondary_loadout_button_init(8),
+                        rr_ui_title_screen_secondary_loadout_button_init(9),
+                        rr_ui_title_screen_secondary_loadout_button_init(10),
+                        rr_ui_title_screen_secondary_loadout_button_init(11),
                         NULL
                     ),
                     // rr_ui_text_init("https://github.com/maxnest0x0/rysteria", 15, 0xffffffff),
@@ -1094,6 +1094,14 @@ void rr_game_websocket_on_event_function(enum rr_websocket_event_type type,
         case rr_clientbound_squad_dump:
         {
             this->is_dev = proto_bug_read_uint8(&encoder, "is_dev");
+            this->is_developer_account =
+                proto_bug_read_uint8(&encoder, "is_developer_account");
+            this->is_beta_tester =
+                proto_bug_read_uint8(&encoder, "is_beta_tester");
+            this->beta_dev_enabled =
+                proto_bug_read_uint8(&encoder, "beta_dev_enabled");
+            this->beta_biome_mask =
+                proto_bug_read_uint8(&encoder, "beta_biome_mask");
             this->kick_vote_pos = proto_bug_read_uint8(&encoder, "kick vote");
             for (uint32_t s = 0; s < RR_SQUAD_COUNT; ++s)
             {
@@ -1555,6 +1563,7 @@ void rr_write_dev_cheat_packets(struct rr_game *this, uint8_t force)
         proto_bug_write_uint8(&encoder, cheat_flags, "cheat flags");
         rr_websocket_send(&this->socket, encoder.current - encoder.start);
     }
+
     if (force || this->dev_cheats.speed_percent !=
         this->dev_cheats.speed_percent_last_tick)
     {
@@ -1585,6 +1594,21 @@ void rr_write_dev_cheat_packets(struct rr_game *this, uint8_t force)
     }
 }
 
+void rr_game_send_beta_tester_toggle(struct rr_game *this)
+{
+    if (!this->socket_ready)
+        return;
+    struct proto_bug encoder;
+    proto_bug_init(&encoder, RR_OUTGOING_PACKET);
+    proto_bug_write_uint8(&encoder, this->socket.quick_verification, "qv");
+    proto_bug_write_uint8(&encoder, rr_serverbound_dev_cheat, "header");
+    proto_bug_write_uint8(&encoder, rr_dev_cheat_beta_tester_toggle,
+                          "cheat type");
+    proto_bug_write_uint8(&encoder, this->beta_dev_enabled,
+                          "beta tester enabled");
+    rr_websocket_send(&this->socket, encoder.current - encoder.start);
+}
+
 static void rr_game_render_loadout_animation_petal(
     struct rr_game *game, struct rr_id_rarity_pair petal, float x, float y,
     float scale)
@@ -1603,6 +1627,26 @@ static void rr_game_render_loadout_animation_petal(
 void rr_game_tick(struct rr_game *this, float delta)
 {
     rr_ui_tick_loadout_animations(this, delta);
+    if (!this->simulation_ready && !this->chat.chat_active)
+    {
+        uint8_t switch_all =
+            rr_bitset_get_bit(this->input_data->keys_pressed_this_tick, 'X');
+        for (uint8_t n = 1; n <= this->slots_unlocked; ++n)
+        {
+            uint32_t key = '0' + (n % 10);
+            if (n == 11)
+                key = 189;
+            if (n == 12)
+                key = 187;
+            if (switch_all ||
+                rr_bitset_get_bit(this->input_data->keys_pressed_this_tick,
+                                  key))
+                rr_ui_animate_petal_switch(this, n - 1);
+        }
+    }
+    if (this->loadout_drag_active)
+        this->loadout_drag_rotation =
+            fmodf(this->loadout_drag_rotation + delta * 10.5f, 2 * M_PI);
     if (this->loadout_drag_active && !this->loadout_drag_canceling &&
         ((this->input_data->mouse_buttons & 1) ||
          (this->input_data->mouse_buttons_up_this_tick & 1)))
@@ -1630,7 +1674,11 @@ void rr_game_tick(struct rr_game *this, float delta)
     }
     else if (this->loadout_drag_active)
     {
-        this->loadout_drag_animation = 1;
+        float pickup_progress =
+            rr_fclamp(this->loadout_drag_hold_time / 0.15f, 0, 1);
+        pickup_progress =
+            pickup_progress * pickup_progress * (3 - 2 * pickup_progress);
+        this->loadout_drag_animation = rr_lerp(0.8f, 1, pickup_progress);
         this->loadout_drag_x = this->input_data->mouse_x;
         this->loadout_drag_y = this->input_data->mouse_y;
     }
@@ -2005,6 +2053,8 @@ void rr_game_tick(struct rr_game *this, float delta)
         rr_renderer_set_transform(this->renderer, 1, 0, 0, 0, 1, 0);
         rr_renderer_translate(this->renderer, this->loadout_drag_x,
                               this->loadout_drag_y);
+        rr_renderer_rotate(
+            this->renderer, 0.1f * sinf(this->loadout_drag_rotation));
         float drag_scale;
         if (this->loadout_drag_equipping)
         {
@@ -2023,6 +2073,12 @@ void rr_game_tick(struct rr_game *this, float delta)
             drag_scale = 1.25f * this->loadout_drag_animation;
         rr_renderer_scale(
             this->renderer, this->renderer->scale * drag_scale);
+        if (!this->loadout_drag_equipping)
+        {
+            float pickup_progress =
+                rr_fclamp((this->loadout_drag_animation - 0.8f) / 0.2f, 0, 1);
+            this->renderer->state.saturation = 0.15f * pickup_progress;
+        }
         if (this->loadout_drag_equipping)
             rr_renderer_reset_color_filter(this->renderer);
         rr_renderer_draw_background(

@@ -55,6 +55,8 @@ get_loadout_slot(struct rr_game *game, uint8_t pos)
 
 static void sync_loadout_cache_from_player_info(struct rr_game *game)
 {
+    if (!game->simulation_ready)
+        return;
     for (uint8_t pos = 0; pos < RR_MAX_SLOT_COUNT * 2; ++pos)
     {
         if (game->loadout_update_pending_slots[pos])
@@ -68,6 +70,8 @@ static void sync_loadout_cache_from_player_info(struct rr_game *game)
 
 static void send_petal_switch(struct rr_game *game, uint8_t pos)
 {
+    if (!game->simulation_ready)
+        return;
     game->loadout_update_pending_slots[pos] = 0;
     game->loadout_update_pending_slots[pos + RR_MAX_SLOT_COUNT] = 0;
     struct proto_bug encoder;
@@ -81,6 +85,8 @@ static void send_petal_switch(struct rr_game *game, uint8_t pos)
 
 static void send_loadout_update(struct rr_game *game)
 {
+    if (!game->simulation_ready)
+        return;
     struct proto_bug encoder;
     proto_bug_init(&encoder, RR_OUTGOING_PACKET);
     proto_bug_write_uint8(&encoder, game->socket.quick_verification, "qv");
@@ -115,8 +121,10 @@ static void queue_loadout_animation(
     float source_scale)
 {
     uint8_t slot_count = RR_MAX_SLOT_COUNT * 2;
-    if (game->loadout_target_width[target_pos] <= 0 ||
-        game->loadout_target_height[target_pos] <= 0 ||
+    uint8_t target_is_inventory = target_pos == slot_count;
+    if ((!target_is_inventory &&
+         (game->loadout_target_width[target_pos] <= 0 ||
+          game->loadout_target_height[target_pos] <= 0)) ||
         (source_pos < slot_count &&
          (game->loadout_target_width[source_pos] <= 0 ||
           game->loadout_target_height[source_pos] <= 0)))
@@ -141,11 +149,22 @@ static void queue_loadout_animation(
     animation->target_petal = target_petal;
     animation->source_x = source_x;
     animation->source_y = source_y;
-    animation->target_x = game->loadout_target_abs_x[target_pos];
-    animation->target_y = game->loadout_target_abs_y[target_pos];
+    if (target_is_inventory)
+    {
+        animation->target_x =
+            game->inventory_abs_x[source_petal.id][source_petal.rarity];
+        animation->target_y =
+            game->inventory_abs_y[source_petal.id][source_petal.rarity];
+    }
+    else
+    {
+        animation->target_x = game->loadout_target_abs_x[target_pos];
+        animation->target_y = game->loadout_target_abs_y[target_pos];
+    }
     animation->source_scale = source_scale;
     animation->target_scale =
-        game->loadout_target_width[target_pos] / 60.0f;
+        target_is_inventory ? 50.0f / 60.0f
+                            : game->loadout_target_width[target_pos] / 60.0f;
     animation->elapsed = 0;
     animation->order = game->loadout_animation_order++;
 
@@ -365,6 +384,15 @@ void rr_ui_apply_loadout_drag(struct rr_game *game, uint8_t target_pos)
             --game->loadout_counts[displaced_petal.id]
                                   [displaced_petal.rarity];
         game->cache.loadout[target_pos] = game->loadout_drag_petal;
+        if (displaced_petal.id != 0 &&
+            game->loadout_target_width[target_pos] > 0 &&
+            game->loadout_target_height[target_pos] > 0)
+            queue_loadout_animation(
+                game, target_pos, RR_MAX_SLOT_COUNT * 2,
+                displaced_petal, (struct rr_id_rarity_pair){0, 0},
+                game->loadout_target_abs_x[target_pos],
+                game->loadout_target_abs_y[target_pos],
+                game->loadout_target_width[target_pos] / 60.0f);
         if (game->loadout_drag_inventory_reserved)
             game->loadout_drag_inventory_reserved = 0;
         else
@@ -510,7 +538,8 @@ static void petal_switch_button_event(struct rr_ui_element *this,
         game->loadout_drag_source_element = this;
         game->loadout_drag_source_pos = data->pos;
         game->loadout_drag_hold_time = 0;
-        game->loadout_drag_animation = 1;
+        game->loadout_drag_rotation = 0;
+        game->loadout_drag_animation = 0.8f;
         game->loadout_drag_x = game->input_data->mouse_x;
         game->loadout_drag_y = game->input_data->mouse_y;
         game->loadout_drag_return_x = this->abs_x;
@@ -557,16 +586,71 @@ static void title_screen_loadout_button_animate(struct rr_ui_element *this,
     rr_renderer_scale(game->renderer, (1 - this->animation));
     rr_renderer_scale(renderer, renderer->scale * this->width / 60);
     rr_renderer_draw_background(renderer, rr_rarity_id_max + 1, 1);
+    game->loadout_target_abs_x[data->pos] = this->abs_x;
+    game->loadout_target_abs_y[data->pos] = this->abs_y;
+    game->loadout_target_width[data->pos] = this->width;
+    game->loadout_target_height[data->pos] = this->height;
     uint8_t id = game->cache.loadout[data->pos].id;
     uint8_t rarity = game->cache.loadout[data->pos].rarity;
-    data->secondary_animation =
-        rr_lerp(data->secondary_animation, id == 0, 12 * game->lerp_delta);
+    game->loadout_update_pending_slots[data->pos] = 0;
+    if (game->loadout_drag_active &&
+        game->loadout_drag_source == 1 &&
+        game->loadout_drag_pos == data->pos)
+        id = 0;
+    for (uint16_t i = 0; i < RR_LOADOUT_ANIMATION_COUNT; ++i)
+        if (game->loadout_animations[i].active &&
+            loadout_animation_uses_position(
+                &game->loadout_animations[i], data->pos))
+            id = 0;
+    data->display_id = id;
+    data->display_rarity = rarity;
+    data->secondary_animation = 0;
     if (id != 0)
     {
         data->prev_id = id;
         data->prev_rarity = rarity;
     }
-    rr_renderer_scale(game->renderer, (1 - data->secondary_animation));
+}
+
+static void title_screen_loadout_button_on_event(struct rr_ui_element *this,
+                                                 struct rr_game *game)
+{
+    struct loadout_button_metadata *data = this->data;
+    struct rr_id_rarity_pair petal = game->cache.loadout[data->pos];
+    if (!game->simulation_ready &&
+        (game->input_data->mouse_buttons_down_this_tick & 1) &&
+        game->pressed == this && !game->loadout_drag_active &&
+        petal.id != 0)
+    {
+        game->loadout_drag_active = 1;
+        game->loadout_drag_source = 1;
+        game->loadout_drag_pos = data->pos;
+        game->loadout_drag_has_petal = 1;
+        game->loadout_drag_petal = petal;
+        game->loadout_drag_source_element = this;
+        game->loadout_drag_source_pos = data->pos;
+        game->loadout_drag_hold_time = 0;
+        game->loadout_drag_rotation = 0;
+        game->loadout_drag_animation = 0.8f;
+        game->loadout_drag_x = game->input_data->mouse_x;
+        game->loadout_drag_y = game->input_data->mouse_y;
+        game->loadout_drag_return_x = this->abs_x;
+        game->loadout_drag_return_y = this->abs_y;
+        game->loadout_drag_canceling = 0;
+        game->loadout_drag_equipping = 0;
+        game->loadout_drag_click_swapping = 0;
+        game->loadout_drag_swap_active = 0;
+    }
+    if (petal.id != 0)
+    {
+        rr_ui_set_tooltip_metadata(
+            game->petal_tooltips[petal.id][petal.rarity], 0,
+            data->pos % RR_MAX_SLOT_COUNT);
+        rr_ui_render_tooltip_above(this,
+                                   game->petal_tooltips[petal.id][petal.rarity],
+                                   game);
+        game->cursor = rr_game_cursor_pointer;
+    }
 }
 
 static uint8_t loadout_button_should_show(struct rr_ui_element *this,
@@ -660,9 +744,12 @@ static void title_screen_loadout_button_on_render(struct rr_ui_element *this,
 {
     struct loadout_button_metadata *data = this->data;
     struct rr_renderer *renderer = game->renderer;
-    rr_renderer_draw_background(renderer, data->prev_rarity, 1);
-    rr_renderer_draw_petal_with_name(renderer, data->prev_id,
-                                     data->prev_rarity);
+    if (data->display_id != 0)
+    {
+        rr_renderer_draw_background(renderer, data->display_rarity, 1);
+        rr_renderer_draw_petal_with_name(renderer, data->display_id,
+                                         data->display_rarity);
+    }
 }
 
 static void loadout_button_on_render(struct rr_ui_element *this,
@@ -705,8 +792,31 @@ struct rr_ui_element *rr_ui_title_screen_loadout_button_init(uint8_t pos)
     this->on_render = title_screen_loadout_button_on_render;
     this->animate = title_screen_loadout_button_animate;
     this->should_show = title_screen_loadout_button_should_show;
-    this->on_event = loadout_button_on_event;
+    this->on_event = title_screen_loadout_button_on_event;
     return this;
+}
+
+struct rr_ui_element *rr_ui_title_screen_secondary_loadout_button_init(
+    uint8_t pos)
+{
+    struct rr_ui_element *this =
+        rr_ui_title_screen_loadout_button_init(pos + RR_MAX_SLOT_COUNT);
+    char *text = pos == 0   ? "[1]"
+                 : pos == 1 ? "[2]"
+                 : pos == 2 ? "[3]"
+                 : pos == 3 ? "[4]"
+                 : pos == 4 ? "[5]"
+                 : pos == 5 ? "[6]"
+                 : pos == 6 ? "[7]"
+                 : pos == 7 ? "[8]"
+                 : pos == 8 ? "[9]"
+                 : pos == 9 ? "[0]"
+                 : pos == 10 ? "[-]" : "[=]";
+    struct rr_ui_element *c =
+        rr_ui_v_container_init(rr_ui_container_init(), 0, 10, this,
+                               rr_ui_text_init(text, 14, 0xffffffff), NULL);
+    c->should_show = secondary_loadout_should_show;
+    return c;
 }
 
 struct rr_ui_element *rr_ui_loadout_button_init(uint8_t pos)

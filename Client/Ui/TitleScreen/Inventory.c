@@ -43,8 +43,7 @@ static void inventory_button_on_event(struct rr_ui_element *this,
     struct inventory_button_metadata *data = this->data;
     if (data->count == 0)
         return;
-    if (game->simulation_ready &&
-        (game->input_data->mouse_buttons_down_this_tick & 1) &&
+    if ((game->input_data->mouse_buttons_down_this_tick & 1) &&
         game->pressed == this && !game->loadout_drag_active)
     {
         game->loadout_drag_active = 1;
@@ -56,7 +55,8 @@ static void inventory_button_on_event(struct rr_ui_element *this,
         ++game->loadout_counts[data->id][data->rarity];
         game->loadout_drag_source_element = this;
         game->loadout_drag_hold_time = 0;
-        game->loadout_drag_animation = 1;
+        game->loadout_drag_rotation = 0;
+        game->loadout_drag_animation = 0.8f;
         game->loadout_drag_x = game->input_data->mouse_x;
         game->loadout_drag_y = game->input_data->mouse_y;
         game->loadout_drag_return_x = this->abs_x;
@@ -65,10 +65,10 @@ static void inventory_button_on_event(struct rr_ui_element *this,
         game->loadout_drag_equipping = 0;
         game->loadout_drag_click_swapping = 0;
     }
-    if (game->simulation_ready &&
-        (game->input_data->mouse_buttons_up_this_tick & 1) &&
+    if ((game->input_data->mouse_buttons_up_this_tick & 1) &&
         game->pressed == this && game->loadout_drag_active &&
         game->loadout_drag_source == 0 &&
+        !game->loadout_drag_canceling &&
         game->loadout_drag_source_element == this)
     {
         if (!rr_ui_equip_inventory_petal(
@@ -79,20 +79,6 @@ static void inventory_button_on_event(struct rr_ui_element *this,
             game->loadout_drag_source_element = NULL;
         }
     }
-    if (!game->simulation_ready)
-        for (uint8_t i = 0; i < RR_MAX_SLOT_COUNT * 2; ++i)
-            if (i % RR_MAX_SLOT_COUNT < game->slots_unlocked &&
-                game->cache.loadout[i].id == 0)
-            {
-                if (game->input_data->mouse_buttons_up_this_tick & 1 &&
-                    game->pressed == this)
-                {
-                    game->cache.loadout[i].id = data->id;
-                    game->cache.loadout[i].rarity = data->rarity;
-                }
-                game->cursor = rr_game_cursor_pointer;
-                break;
-            }
     if (!game->loadout_drag_active)
     {
         rr_ui_set_tooltip_metadata(game->petal_tooltips[data->id][data->rarity],
@@ -136,6 +122,8 @@ static void inventory_button_on_render(struct rr_ui_element *this,
 {
     struct inventory_button_metadata *data = this->data;
     struct rr_renderer *renderer = game->renderer;
+    game->inventory_abs_x[data->id][data->rarity] = this->abs_x;
+    game->inventory_abs_y[data->id][data->rarity] = this->abs_y;
     rr_renderer_scale(renderer, renderer->scale * this->width / 60);
     struct rr_renderer_context_state state;
     rr_renderer_context_state_init(renderer, &state);

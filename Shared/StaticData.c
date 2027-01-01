@@ -82,7 +82,7 @@ struct rr_petal_data RR_PETAL_DATA[rr_petal_id_max] = {
     {rr_petal_id_spider_egg,     rr_rarity_id_common,    defensive,  1.0f,  75.0f,  10.0f,  25,  50, {1,4,4,4,4,3,3,3,3,2,2}},
     {rr_petal_id_lanternfly_egg, rr_rarity_id_common,    defensive,  1.0f,  75.0f,  10.0f,  25, 400, {6,5,4,4,3,2,1,1,1,1,1}},
     {rr_petal_id_pecti_egg,      rr_rarity_id_common,    defensive,  1.0f,  75.0f,  10.0f,  25,  75, {1,5,5,4,4,4,3,3,3,2,2}},
-    {rr_petal_id_bubble_egg,     rr_rarity_id_common,    defensive,  1.0f,  75.0f,  10.0f,  25,  75, {1,5,5,4,4,4,3,3,3,2,2}},
+    {rr_petal_id_bubble_egg,     rr_rarity_id_common,    defensive,  1.0f,  75.0f,  10.0f,  25,  75, {6,6,6,5,5,4,4,3,3,2,2}},
     {rr_petal_id_eggTest,        rr_rarity_id_common,    defensive,  1.0f,  75.0f,  10.0f,  25, 125, {1,4,3,3,3,2,2,2,2,2,2}},
     {rr_petal_id_magnet,         rr_rarity_id_unusual,   defensive,  2.0f,  25.0f,   0.0f,  38,   0, {1,1,1,1,1,1,1,1,1,1,1}},
     {rr_petal_id_uranium,        rr_rarity_id_rare,      offensive,  3.0f,  40.0f,   0.0f,  25,  25, {1,1,1,1,1,1,1,1,1,1,1}},
@@ -227,6 +227,7 @@ struct rr_mob_data RR_MOB_DATA[rr_mob_id_max] = {
     {rr_mob_id_pectinodon,         rr_rarity_id_common, rr_rarity_id_max - 1,  35, 10, 25.0f, rr_rarity_id_common, rr_rarity_id_common, rr_rarity_id_exotic,       {{rr_petal_id_stick,   0.03},{rr_petal_id_feather,    0.1},{rr_petal_id_wax,       0.05}, {rr_petal_id_pecti_egg, 0.1}}},
     {rr_mob_id_bubble,             rr_rarity_id_common, rr_rarity_id_max - 1,   4,  10, 30.0f, rr_rarity_id_common, rr_rarity_id_common, rr_rarity_id_max,       {{rr_petal_id_bubble, 0.1},{rr_petal_id_bubble_egg, 0.1}}},
     {rr_mob_id_coral,              rr_rarity_id_common, rr_rarity_id_max - 1,    40,  10, 30.0f, rr_rarity_id_common, rr_rarity_id_common, rr_rarity_id_max,       {{0,0},{0,0},{0,0},{0,0}}},
+    {rr_mob_id_fish,               rr_rarity_id_common, rr_rarity_id_max - 1,    30,  15, 30.0f, rr_rarity_id_common, rr_rarity_id_unusual, rr_rarity_id_exotic,    {{0,0},{0,0},{0,0},{0,0}}},
 };
 
 char const *RR_MOB_NAMES[rr_mob_id_max] = {
@@ -234,7 +235,7 @@ char const *RR_MOB_NAMES[rr_mob_id_max] = {
 "Pachycephalosaurus","Ornithomimus","Ankylosaurus","Meteor",
 "Quetzalcoatlus","Edmontosaurus","Ant","Hornet","Dragonfly",
 "Honeybee","Beehive","Spider","House Centipede","Lanternfly",
-"Pectinodon","Bubble","Coral",
+"Pectinodon","Bubble","Coral","Fish",
 };
 
 uint32_t RR_MOB_DIFFICULTY_COEFFICIENTS[rr_mob_id_max] = {
@@ -261,6 +262,7 @@ uint32_t RR_MOB_DIFFICULTY_COEFFICIENTS[rr_mob_id_max] = {
     4, //pectinodon
     1, //bubble
     2, //coral
+    2, //fish
 };
 
 double RR_HELL_CREEK_MOB_ID_RARITY_COEFFICIENTS[rr_mob_id_max] = {
@@ -287,6 +289,7 @@ double RR_HELL_CREEK_MOB_ID_RARITY_COEFFICIENTS[rr_mob_id_max] = {
     25,   //pectinodon
     0,    //bubble
     0,    //coral
+    0,    //fish
 };
 
 struct rr_petal_rarity_scale RR_PETAL_RARITY_SCALE[rr_rarity_id_max] = {

@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <stdint.h>
+
 struct rr_renderer;
 
 void rr_triceratops_head_draw(struct rr_renderer *);
@@ -129,3 +131,8 @@ void rr_pectinodon_wing1_draw(struct rr_renderer *);
 void rr_pectinodon_wing2_draw(struct rr_renderer *);
 void rr_pectinodon_head_draw(struct rr_renderer *);
 void rr_pectinodon_tail_draw(struct rr_renderer *);
+
+void rr_fish_tail_draw(struct rr_renderer *);
+void rr_fish_fin1_draw(struct rr_renderer *);
+void rr_fish_fin2_draw(struct rr_renderer *);
+void rr_fish_draw(struct rr_renderer *);

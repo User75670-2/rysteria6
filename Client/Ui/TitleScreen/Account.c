@@ -229,6 +229,18 @@ static uint8_t authenticated_only(struct rr_ui_element *this,
     return game->account_linked;
 }
 
+static uint8_t beta_tester_account_only(struct rr_ui_element *this,
+                                        struct rr_game *game)
+{
+    return game->is_beta_tester;
+}
+
+static uint8_t developer_account_only(struct rr_ui_element *this,
+                                      struct rr_game *game)
+{
+    return game->is_developer_account;
+}
+
 static void copy_uuid(struct rr_ui_element *this, struct rr_game *game)
 {
     if (game->input_data->mouse_buttons_up_this_tick & 1)
@@ -273,6 +285,12 @@ struct rr_ui_element *rr_ui_account_container_init(struct rr_game *game)
                                rr_ui_text_init("Account saved. You can log in with this username on another site or tunnel.", 14, 0xffffffff),
                                logout_button, NULL);
     signed_in_controls->should_show = authenticated_only;
+    struct rr_ui_element *beta_tester_disclaimer =
+        rr_ui_text_init("Beta Tester Account", 14, 0xff55ccff);
+    beta_tester_disclaimer->should_show = beta_tester_account_only;
+    struct rr_ui_element *developer_disclaimer =
+        rr_ui_text_init("Developer Account", 14, 0xff55ccff);
+    developer_disclaimer->should_show = developer_account_only;
 
     struct rr_ui_element *this = rr_ui_pad(
         rr_ui_set_background(
@@ -289,6 +307,8 @@ struct rr_ui_element *rr_ui_account_container_init(struct rr_game *game)
                         ),
                         uuid,
                         rr_ui_static_space_init(10),
+                        beta_tester_disclaimer,
+                        developer_disclaimer,
                         guest_controls,
                         signed_in_controls,
                         NULL

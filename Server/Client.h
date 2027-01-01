@@ -74,6 +74,10 @@ struct rr_server_client
     uint32_t inventory[rr_petal_id_max][rr_rarity_id_max];
     uint32_t craft_fails[rr_petal_id_max][rr_rarity_id_max];
     uint32_t mob_gallery[rr_mob_id_max][rr_rarity_id_max];
+    double beta_original_experience;
+    uint32_t beta_original_inventory[rr_petal_id_max][rr_rarity_id_max];
+    uint32_t beta_original_mob_gallery[rr_mob_id_max][rr_rarity_id_max];
+    uint8_t beta_snapshot_valid : 1;
     uint32_t ticks_to_next_squad_action;
     uint32_t ticks_to_next_kick_vote;
     uint32_t disconnected_ticks;
@@ -87,6 +91,9 @@ struct rr_server_client
     uint8_t received_first_packet : 1;
     uint8_t verified : 1;
     uint8_t dev : 1;
+    uint8_t developer_account : 1;
+    uint8_t beta_tester : 1;
+    uint8_t beta_dev_enabled : 1;
     uint8_t in_squad : 1;
     uint8_t pending_kick : 1;
     uint8_t in_use : 1;

@@ -71,6 +71,7 @@ enum rr_clientbound_packet_header
 
 enum rr_dev_cheat_type
 {
+    rr_dev_cheat_beta_tester_toggle,
     rr_dev_cheat_summon_mob,
     rr_dev_cheat_kill_mobs,
     rr_dev_cheat_flags,
@@ -225,8 +226,9 @@ enum rr_mob_id
     rr_mob_id_pectinodon, // 20
     rr_mob_id_bubble, // 21
     rr_mob_id_coral, // 22
+    rr_mob_id_fish, // 23
 
-    rr_mob_id_max,                // 23
+    rr_mob_id_max,                // 24
 };
 
 struct rr_petal_base_stat_scale

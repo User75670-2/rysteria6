@@ -30,7 +30,7 @@ struct renderer_args
     uint8_t type;
     uint16_t context_id;
     uint16_t context_id_2;
-    float args[6];
+    float args[7];
     char const *text_arg;
 };
 
@@ -329,6 +329,7 @@ void rr_renderer_draw_clipped_image(struct rr_renderer *this,
     instruction_tape[instruction_size].args[3] = sh;
     instruction_tape[instruction_size].args[4] = dx - sw / 2;
     instruction_tape[instruction_size].args[5] = dy - sh / 2;
+    instruction_tape[instruction_size].args[6] = this->state.saturation;
     if (++instruction_size == INSTRUCTION_QUEUE_MAX_SIZE)
         rr_renderer_execute_instructions();
 }
@@ -502,8 +503,8 @@ void rr_renderer_execute_instructions()
             {
                 const ctx_id = HEAPU16[instr + 2 >> 1];
                 const ctx_id_2 = HEAPU16[instr + 4 >> 1];
-                const args = HEAPF32.subarray(instr + 8 >> 2, instr + 32 >> 2);
-                const char_arg = HEAPU32[instr + 32 >> 2];
+                const args = HEAPF32.subarray(instr + 8 >> 2, instr + 36 >> 2);
+                const char_arg = HEAPU32[instr + 36 >> 2];
                 let str;
                 switch (HEAPU8[instr])
                 {
@@ -599,9 +600,17 @@ void rr_renderer_execute_instructions()
                                              args[3]);
                     break;
                 case 20:
+                    if (args[6] > 0)
+                    {
+                        Module.ctxs[ctx_id].save();
+                        Module.ctxs[ctx_id].filter =
+                            "saturate(" + (1 + args[6]) + ")";
+                    }
                     Module.ctxs[ctx_id].drawImage(
                         Module.ctxs[ctx_id_2].canvas, args[0], args[1], args[2],
                         args[3], args[4], args[5], args[2], args[3]);
+                    if (args[6] > 0)
+                        Module.ctxs[ctx_id].restore();
                     break;
                 case 21:
                     Module.ctxs[ctx_id].fillRect(args[0], args[1], args[2],

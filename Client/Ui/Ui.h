@@ -205,6 +205,8 @@ rr_ui_squad_player_tooltip_init(struct rr_squad_member *);
 extern struct rr_ui_element *rr_ui_inventory_container_init();
 
 extern struct rr_ui_element *rr_ui_title_screen_loadout_button_init(uint8_t);
+extern struct rr_ui_element *rr_ui_title_screen_secondary_loadout_button_init(
+    uint8_t);
 extern struct rr_ui_element *rr_ui_loadout_button_init(uint8_t);
 extern struct rr_ui_element *rr_ui_secondary_loadout_button_init(uint8_t);
 void rr_ui_apply_loadout_drag(struct rr_game *, uint8_t);

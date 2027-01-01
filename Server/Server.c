@@ -58,6 +58,47 @@ struct dev_cheat_captures
     struct rr_component_player_info *player_info;
 };
 
+static uint8_t rr_server_beta_biome_mask(void)
+{
+    const char *biomes = getenv("BETA_TESTER_BIOMES");
+    if (biomes == NULL)
+        biomes = "[\"ocean\"]";
+    uint8_t mask = 0;
+    const char *cursor = biomes;
+    while (*cursor != 0)
+    {
+        while (*cursor != 0 &&
+               (*cursor == '[' || *cursor == ']' ||
+                *cursor == '"' || *cursor == ',' ||
+                isspace((unsigned char)*cursor)))
+            ++cursor;
+        const char *start = cursor;
+        while (*cursor != 0 && *cursor != '"' &&
+               *cursor != ',' && *cursor != ']')
+            ++cursor;
+        size_t length = (size_t)(cursor - start);
+        while (length > 0 && isspace((unsigned char)start[length - 1]))
+            --length;
+        if (length == 5 && strncmp(start, "ocean", 5) == 0)
+            mask |= 1 << rr_biome_id_ocean;
+        if (*cursor == 0)
+            break;
+        if (*cursor == '"')
+        {
+            ++cursor;
+            continue;
+        }
+        ++cursor;
+    }
+    return mask;
+}
+
+static void rr_server_client_refresh_dev(struct rr_server_client *client)
+{
+    client->dev = client->developer_account ||
+                  (client->beta_tester && client->beta_dev_enabled);
+}
+
 static void *rivet_connected_endpoint(void *_captures)
 {
     struct connected_captures *captures = _captures;
@@ -545,11 +586,112 @@ static int handle_lws_event(struct rr_server *this, struct lws *ws,
                                   "oauth2 code");
 
 #ifndef SANDBOX
-        const char *dev_token = getenv("DEV_TOKEN");
-        const char *dev_token2 = getenv("DEV_TOKEN2");
-        client->dev = (dev_token != NULL && strcmp(client->rivet_account.token, dev_token) == 0) ||
-                      (dev_token2 != NULL && strcmp(client->rivet_account.token, dev_token2) == 0);
+        const char *beta_tester_tokens = getenv("BETA_TESTER_TOKENS");
+        client->beta_tester = 0;
+        if (beta_tester_tokens != NULL)
+        {
+            const char *cursor = beta_tester_tokens;
+            while (*cursor != 0)
+            {
+                while (*cursor != 0 &&
+                       (*cursor == '[' || *cursor == ']' ||
+                        *cursor == '"' || *cursor == ',' ||
+                        isspace((unsigned char)*cursor)))
+                    ++cursor;
+                const char *start = cursor;
+                while (*cursor != 0 && *cursor != '"' &&
+                       *cursor != ',' && *cursor != ']')
+                    ++cursor;
+                size_t length = (size_t)(cursor - start);
+                while (length > 0 &&
+                       isspace((unsigned char)start[length - 1]))
+                    --length;
+                if (length ==
+                        strlen(client->rivet_account.token) &&
+                    strncmp(start, client->rivet_account.token, length) == 0)
+                    client->beta_tester = 1;
+                if (*cursor == 0)
+                    break;
+                if (*cursor == '"')
+                {
+                    ++cursor;
+                    continue;
+                }
+                ++cursor;
+            }
+        }
+        const char *dev_tokens = getenv("DEV_TOKENS");
+        client->dev = 0;
+        if (dev_tokens != NULL)
+        {
+            const char *cursor = dev_tokens;
+            while (*cursor != 0)
+            {
+                while (*cursor != 0 &&
+                       (*cursor == '[' || *cursor == ']' ||
+                        *cursor == '"' || *cursor == ',' ||
+                        isspace((unsigned char)*cursor)))
+                    ++cursor;
+                const char *start = cursor;
+                while (*cursor != 0 && *cursor != '"' &&
+                       *cursor != ',' && *cursor != ']')
+                    ++cursor;
+                size_t length = (size_t)(cursor - start);
+                while (length > 0 &&
+                       isspace((unsigned char)start[length - 1]))
+                    --length;
+                if (length ==
+                        strlen(client->rivet_account.token) &&
+                    strncmp(start, client->rivet_account.token, length) == 0)
+                    client->dev = 1;
+                if (*cursor == 0)
+                    break;
+                if (*cursor == '"')
+                {
+                    ++cursor;
+                    continue;
+                }
+                ++cursor;
+            }
+        }
+#else
+        client->dev = 1;
 #endif
+
+        client->developer_account = 0;
+        const char *account_dev_tokens = getenv("DEV_TOKENS");
+        if (account_dev_tokens != NULL)
+        {
+            const char *cursor = account_dev_tokens;
+            while (*cursor != 0)
+            {
+                while (*cursor != 0 &&
+                       (*cursor == '[' || *cursor == ']' ||
+                        *cursor == '"' || *cursor == ',' ||
+                        isspace((unsigned char)*cursor)))
+                    ++cursor;
+                const char *start = cursor;
+                while (*cursor != 0 && *cursor != '"' &&
+                       *cursor != ',' && *cursor != ']')
+                    ++cursor;
+                size_t length = (size_t)(cursor - start);
+                while (length > 0 &&
+                       isspace((unsigned char)start[length - 1]))
+                    --length;
+                if (length ==
+                        strlen(client->rivet_account.token) &&
+                    strncmp(start, client->rivet_account.token, length) == 0)
+                    client->developer_account = 1;
+                if (*cursor == 0)
+                    break;
+                if (*cursor == '"')
+                {
+                    ++cursor;
+                    continue;
+                }
+                ++cursor;
+            }
+        }
 
 #ifdef RIVET_BUILD
             struct connected_captures *captures = malloc(sizeof *captures);
@@ -1205,8 +1347,6 @@ static int handle_lws_event(struct rr_server *this, struct lws *ws,
         case rr_serverbound_biome_switch:
         {
             uint8_t biome = proto_bug_read_uint8(&encoder, "biome");
-            if (biome == rr_biome_id_ocean && !client->dev)
-                break;
             if (biome != rr_biome_id_hell_creek &&
                 biome != rr_biome_id_garden &&
                 biome != rr_biome_id_ocean)
@@ -1240,6 +1380,7 @@ static int handle_lws_event(struct rr_server *this, struct lws *ws,
 
             client->biome = biome;
             client->checkpoint = 0;
+            rr_server_client_refresh_dev(client);
             if (was_in_squad)
             {
                 uint8_t squad = rr_client_find_squad(this, client);
@@ -1264,6 +1405,72 @@ static int handle_lws_event(struct rr_server *this, struct lws *ws,
         {
             switch (proto_bug_read_uint8(&encoder, "cheat type"))
             {
+            case rr_dev_cheat_beta_tester_toggle:
+            {
+                if (!client->beta_tester ||
+                    client->player_info != NULL)
+                    break;
+                uint8_t requested_beta_dev_enabled =
+                    proto_bug_read_uint8(&encoder, "beta tester enabled");
+                client->beta_dev_enabled = requested_beta_dev_enabled != 0;
+                rr_server_client_refresh_dev(client);
+                if (client->in_squad)
+                {
+                    struct rr_squad_member *member =
+                        rr_squad_get_client_slot(this, client);
+                    if (member != NULL)
+                        member->is_dev = client->dev;
+                }
+                if (client->beta_dev_enabled)
+                {
+                    if (!client->beta_snapshot_valid)
+                    {
+                        client->beta_original_experience =
+                            client->experience;
+                        memcpy(client->beta_original_inventory,
+                               client->inventory,
+                               sizeof client->inventory);
+                        memcpy(client->beta_original_mob_gallery,
+                               client->mob_gallery,
+                               sizeof client->mob_gallery);
+                        client->beta_snapshot_valid = 1;
+                    }
+                    client->experience = 0;
+                    for (uint32_t lvl = 2; lvl <= 200; ++lvl)
+                        client->experience += xp_to_reach_level(lvl);
+                    for (uint8_t id = 1; id < rr_petal_id_max; ++id)
+                        for (uint8_t rarity = 0;
+                             rarity < rr_rarity_id_max; ++rarity)
+                            if (client->inventory[id][rarity] < 1000)
+                                client->inventory[id][rarity] = 1000;
+                    for (uint8_t id = 0; id < rr_mob_id_max; ++id)
+                        for (uint8_t rarity = 0;
+                             rarity < rr_rarity_id_max; ++rarity)
+                            if (client->mob_gallery[id][rarity] == 0)
+                                client->mob_gallery[id][rarity] = 1;
+                    rr_server_client_write_to_api(client);
+                    rr_server_client_write_account(client);
+                }
+                else if (client->beta_snapshot_valid)
+                {
+                    client->experience =
+                        client->beta_original_experience;
+                    memcpy(client->inventory,
+                           client->beta_original_inventory,
+                           sizeof client->inventory);
+                    memcpy(client->mob_gallery,
+                           client->beta_original_mob_gallery,
+                           sizeof client->mob_gallery);
+                    client->beta_snapshot_valid = 0;
+                    memset(&client->dev_cheats, 0,
+                           sizeof client->dev_cheats);
+                    client->dev_cheats.speed_percent = 1;
+                    client->dev_cheats.fov_percent = 1;
+                    rr_server_client_write_to_api(client);
+                    rr_server_client_write_account(client);
+                }
+                break;
+            }
             case rr_dev_cheat_summon_mob:
             {
                 if (!client->dev)
@@ -1752,6 +1959,14 @@ static void server_tick(struct rr_server *this)
             proto_bug_write_uint8(&encoder, rr_clientbound_squad_dump,
                                   "header");
             proto_bug_write_uint8(&encoder, client->dev, "is_dev");
+            proto_bug_write_uint8(&encoder, client->developer_account,
+                                  "is_developer_account");
+            proto_bug_write_uint8(&encoder, client->beta_tester,
+                                  "is_beta_tester");
+            proto_bug_write_uint8(&encoder, client->beta_dev_enabled,
+                                  "beta_dev_enabled");
+            proto_bug_write_uint8(&encoder, rr_server_beta_biome_mask(),
+                                  "beta_biome_mask");
             int8_t kick_vote_pos = -3;
             if (client->in_squad)
             {

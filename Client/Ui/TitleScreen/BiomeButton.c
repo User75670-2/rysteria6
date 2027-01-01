@@ -47,7 +47,13 @@ static uint8_t biome_button_should_show(struct rr_ui_element *this,
                                         struct rr_game *game)
 {
     struct biome_button_metadata *data = this->data;
-    return data->pos != rr_biome_id_ocean || game->is_dev;
+    uint8_t is_beta_biome =
+        (game->beta_biome_mask & (1 << data->pos)) != 0;
+    if (game->is_beta_tester && game->beta_dev_enabled)
+        return is_beta_biome;
+    if (is_beta_biome)
+        return game->is_dev;
+    return 1;
 }
 
 static void biome_button_on_render(struct rr_ui_element *this,
