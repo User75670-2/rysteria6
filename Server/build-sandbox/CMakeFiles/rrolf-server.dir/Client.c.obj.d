@@ -37,17 +37,18 @@ CMakeFiles/rrolf-server.dir/Client.c.obj: \
   /usr/include/x86_64-linux-gnu/bits/floatn-common.h \
   /usr/include/x86_64-linux-gnu/bits/stdio.h \
   /workspaces/rysteria6/Server/../Shared/StaticData.h \
-  /workspaces/rysteria6/Server/../Shared/Entity.h \
+  /workspaces/rysteria6/Server/../Shared/Entity.h /usr/include/ctype.h \
+  /usr/include/x86_64-linux-gnu/bits/endian.h \
+  /usr/include/x86_64-linux-gnu/bits/endianness.h \
+  /usr/include/x86_64-linux-gnu/bits/types/locale_t.h \
+  /usr/include/x86_64-linux-gnu/bits/types/__locale_t.h \
   /usr/include/libwebsockets.h \
   /usr/lib/llvm-19/lib/clang/19/include/__stdarg_header_macro.h \
   /usr/lib/llvm-19/lib/clang/19/include/__stdarg_va_list.h \
   /usr/lib/llvm-19/lib/clang/19/include/__stdarg_va_arg.h \
   /usr/lib/llvm-19/lib/clang/19/include/__stdarg___va_copy.h \
   /usr/lib/llvm-19/lib/clang/19/include/__stdarg_va_copy.h \
-  /usr/include/string.h \
-  /usr/include/x86_64-linux-gnu/bits/types/locale_t.h \
-  /usr/include/x86_64-linux-gnu/bits/types/__locale_t.h \
-  /usr/include/strings.h /usr/include/stdlib.h \
+  /usr/include/string.h /usr/include/strings.h /usr/include/stdlib.h \
   /usr/lib/llvm-19/lib/clang/19/include/__stddef_wchar_t.h \
   /usr/include/x86_64-linux-gnu/bits/waitflags.h \
   /usr/include/x86_64-linux-gnu/bits/waitstatus.h \
@@ -56,9 +57,7 @@ CMakeFiles/rrolf-server.dir/Client.c.obj: \
   /usr/include/x86_64-linux-gnu/bits/types/clockid_t.h \
   /usr/include/x86_64-linux-gnu/bits/types/time_t.h \
   /usr/include/x86_64-linux-gnu/bits/types/timer_t.h \
-  /usr/include/endian.h /usr/include/x86_64-linux-gnu/bits/endian.h \
-  /usr/include/x86_64-linux-gnu/bits/endianness.h \
-  /usr/include/x86_64-linux-gnu/bits/byteswap.h \
+  /usr/include/endian.h /usr/include/x86_64-linux-gnu/bits/byteswap.h \
   /usr/include/x86_64-linux-gnu/bits/uintn-identity.h \
   /usr/include/x86_64-linux-gnu/sys/select.h \
   /usr/include/x86_64-linux-gnu/bits/select.h \
