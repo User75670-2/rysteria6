@@ -63,7 +63,7 @@ void render_background(struct rr_component_player_info *player_info,
             rr_renderer_scale(renderer, (GRID_SIZE + 2) / 256);
             if (arena->biome == rr_biome_id_hell_creek)
                 rr_renderer_draw_tile_hell_creek(renderer, tile_index);
-            else if (arena->biome == rr_biome_id_garden)
+            else if (arena->biome == rr_biome_id_garden || arena->biome == rr_biome_id_beehive)
                 rr_renderer_draw_tile_garden(renderer, tile_index);
             else
                 rr_renderer_draw_tile_ocean(renderer, tile_index);

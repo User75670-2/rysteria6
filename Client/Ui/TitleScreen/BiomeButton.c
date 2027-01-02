@@ -49,6 +49,11 @@ static uint8_t biome_button_should_show(struct rr_ui_element *this,
     struct biome_button_metadata *data = this->data;
     uint8_t is_beta_biome =
         (game->beta_biome_mask & (1 << data->pos)) != 0;
+    if (is_beta_biome && (!game->account_authorization_received ||
+                           (!game->is_dev &&
+                            (!game->is_beta_tester ||
+                             !game->beta_dev_enabled))))
+        return 0;
     if (game->is_beta_tester && game->beta_dev_enabled)
         return is_beta_biome;
     if (is_beta_biome)

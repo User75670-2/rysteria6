@@ -57,6 +57,11 @@ void rr_game_set_biome(struct rr_game *this, uint8_t biome)
     if (biome != rr_biome_id_hell_creek && biome != rr_biome_id_garden &&
         biome != rr_biome_id_ocean)
         return;
+    if ((this->beta_biome_mask & (1 << biome)) &&
+        (!this->socket_ready ||
+         (!this->is_dev &&
+          (!this->is_beta_tester || !this->beta_dev_enabled))))
+        return;
     this->selected_biome = biome;
     this->biome_switch_pending = 1;
     this->biome_switch_waiting_ack = 1;
@@ -1098,6 +1103,7 @@ void rr_game_websocket_on_event_function(enum rr_websocket_event_type type,
                 proto_bug_read_uint8(&encoder, "is_developer_account");
             this->is_beta_tester =
                 proto_bug_read_uint8(&encoder, "is_beta_tester");
+            this->account_authorization_received = 1;
             this->beta_dev_enabled =
                 proto_bug_read_uint8(&encoder, "beta_dev_enabled");
             this->beta_biome_mask =
@@ -1627,7 +1633,24 @@ static void rr_game_render_loadout_animation_petal(
 void rr_game_tick(struct rr_game *this, float delta)
 {
     rr_ui_tick_loadout_animations(this, delta);
-    if (!this->simulation_ready && !this->chat.chat_active)
+    if (this->player_info != NULL &&
+        !this->is_dev &&
+        this->player_info->flower_id != RR_NULL_ENTITY)
+    {
+        struct rr_component_physical *flower_physical =
+            rr_simulation_get_physical(
+                this->simulation, this->player_info->flower_id);
+        float angle_diff =
+            fmodf(flower_physical->lerp_angle + M_PI, 2 * M_PI);
+        if (angle_diff < 0)
+            angle_diff += 2 * M_PI;
+        angle_diff -= M_PI;
+        if (fabsf(angle_diff) > M_PI / 2)
+            flower_physical->lerp_angle =
+                rr_angle_lerp(flower_physical->lerp_angle, 0, 10 * delta);
+    }
+    if (!this->simulation_ready && !this->chat.chat_active &&
+        !this->text_input_focused)
     {
         uint8_t switch_all =
             rr_bitset_get_bit(this->input_data->keys_pressed_this_tick, 'X');
@@ -2248,6 +2271,12 @@ void rr_game_connect_socket(struct rr_game *this)
     this->socket_ready = 0;
     this->simulation_ready = 0;
     this->socket_pending = 1;
+    this->account_authorization_received = 0;
+    this->is_dev = 0;
+    this->is_developer_account = 0;
+    this->is_beta_tester = 0;
+    this->beta_dev_enabled = 0;
+    this->beta_biome_mask = 0;
 
 #ifdef RIVET_BUILD
     rr_rivet_lobbies_find(this, NULL);

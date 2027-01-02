@@ -1,3 +1,0 @@
-/workspaces/rysteria6/Server/build-sandbox/CMakeFiles/rrolf-server.dir
-/workspaces/rysteria6/Server/build-sandbox/CMakeFiles/edit_cache.dir
-/workspaces/rysteria6/Server/build-sandbox/CMakeFiles/rebuild_cache.dir

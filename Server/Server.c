@@ -93,10 +93,22 @@ static uint8_t rr_server_beta_biome_mask(void)
     return mask;
 }
 
+static uint8_t rr_server_first_beta_biome(uint8_t mask)
+{
+    for (uint8_t biome = 0; biome < rr_biome_id_max; ++biome)
+        if (mask & (1 << biome))
+            return biome;
+    return rr_biome_id_hell_creek;
+}
+
 static void rr_server_client_refresh_dev(struct rr_server_client *client)
 {
+#ifdef SANDBOX
+    client->dev = 1;
+#else
     client->dev = client->developer_account ||
                   (client->beta_tester && client->beta_dev_enabled);
+#endif
 }
 
 static void *rivet_connected_endpoint(void *_captures)
@@ -585,7 +597,6 @@ static int handle_lws_event(struct rr_server *this, struct lws *ws,
             proto_bug_read_string(&encoder, client->rivet_account.code, 100,
                                   "oauth2 code");
 
-#ifndef SANDBOX
         const char *beta_tester_tokens = getenv("BETA_TESTER_TOKENS");
         client->beta_tester = 0;
         if (beta_tester_tokens != NULL)
@@ -620,6 +631,7 @@ static int handle_lws_event(struct rr_server *this, struct lws *ws,
                 ++cursor;
             }
         }
+#ifndef SANDBOX
         const char *dev_tokens = getenv("DEV_TOKENS");
         client->dev = 0;
         if (dev_tokens != NULL)
@@ -1354,6 +1366,10 @@ static int handle_lws_event(struct rr_server *this, struct lws *ws,
                 fprintf(stderr, "invalid biome selection: %u\n", biome);
                 break;
             }
+            if ((rr_server_beta_biome_mask() & (1 << biome)) &&
+                !client->dev &&
+                !(client->beta_tester && client->beta_dev_enabled))
+                break;
             if (biome == client->biome)
                 break;
 
@@ -1414,12 +1430,37 @@ static int handle_lws_event(struct rr_server *this, struct lws *ws,
                     proto_bug_read_uint8(&encoder, "beta tester enabled");
                 client->beta_dev_enabled = requested_beta_dev_enabled != 0;
                 rr_server_client_refresh_dev(client);
+                uint8_t beta_biome_mask = rr_server_beta_biome_mask();
+                uint8_t biome_changed = 0;
+                if (client->beta_dev_enabled &&
+                    (beta_biome_mask & (1 << client->biome)) == 0)
+                {
+                    client->biome =
+                        rr_server_first_beta_biome(beta_biome_mask);
+                    biome_changed = 1;
+                }
+                else if (!client->beta_dev_enabled &&
+                         (beta_biome_mask & (1 << client->biome)) != 0 &&
+                         !client->developer_account)
+                {
+                    client->biome = rr_biome_id_hell_creek;
+                    biome_changed = 1;
+                }
                 if (client->in_squad)
                 {
                     struct rr_squad_member *member =
                         rr_squad_get_client_slot(this, client);
                     if (member != NULL)
                         member->is_dev = client->dev;
+                    if (biome_changed)
+                    {
+                        rr_client_leave_squad(this, client);
+                        uint8_t squad = rr_client_find_squad(this, client);
+                        if (squad == RR_ERROR_CODE_INVALID_SQUAD)
+                            squad = rr_client_create_squad(this, client);
+                        if (squad != RR_ERROR_CODE_INVALID_SQUAD)
+                            rr_client_join_squad(this, client, squad);
+                    }
                 }
                 if (client->beta_dev_enabled)
                 {

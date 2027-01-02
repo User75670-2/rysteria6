@@ -16,6 +16,7 @@
 
 #include <Server/Client.h>
 
+#include <ctype.h>
 #include <libwebsockets.h>
 #include <math.h>
 #include <pthread.h>
@@ -34,6 +35,60 @@
 #include <Shared/MagicNumber.h>
 
 double CRAFT_XP_GAINS[rr_rarity_id_max - 1] = {1, 8, 60, 750, 25000, 1000000, 100000000, 1500000000, 100000000000, 1000000000000};
+
+static uint8_t token_in_env_list(char const *tokens,
+                                 char const *token)
+{
+    if (tokens == NULL)
+        return 0;
+    const char *cursor = tokens;
+    while (*cursor != 0)
+    {
+        while (*cursor != 0 &&
+               (*cursor == '[' || *cursor == ']' ||
+                *cursor == '"' || *cursor == ',' ||
+                isspace((unsigned char)*cursor)))
+            ++cursor;
+        const char *start = cursor;
+        while (*cursor != 0 && *cursor != '"' &&
+               *cursor != ',' && *cursor != ']')
+            ++cursor;
+        size_t length = (size_t)(cursor - start);
+        while (length > 0 && isspace((unsigned char)start[length - 1]))
+            --length;
+        if (length == strlen(token) &&
+            strncmp(start, token, length) == 0)
+            return 1;
+        if (*cursor == 0)
+            break;
+        if (*cursor == '"')
+        {
+            ++cursor;
+            continue;
+        }
+        ++cursor;
+    }
+    return 0;
+}
+
+void rr_server_client_refresh_account_authorization(
+    struct rr_server_client *this)
+{
+    uint8_t is_guest = this->rivet_account.token[0] == 0;
+    this->beta_tester =
+        !is_guest &&
+        token_in_env_list(getenv("BETA_TESTER_TOKENS"),
+                          this->rivet_account.token);
+    this->developer_account =
+        !is_guest &&
+        token_in_env_list(getenv("DEV_TOKENS"),
+                          this->rivet_account.token);
+#ifdef SANDBOX
+    this->dev = 1;
+#else
+    this->dev = this->developer_account;
+#endif
+}
 
 void rr_server_client_init(struct rr_server_client *this)
 {
@@ -268,6 +323,15 @@ void rr_server_client_craft_petal(struct rr_server_client *this,
 int rr_server_client_read_from_api(struct rr_server_client *this,
                                    struct rr_binary_encoder *encoder)
 {
+    char previous_uuid[sizeof this->rivet_account.uuid];
+    char previous_token[sizeof this->rivet_account.token];
+    strncpy(previous_uuid, this->rivet_account.uuid,
+            sizeof previous_uuid - 1);
+    previous_uuid[sizeof previous_uuid - 1] = 0;
+    strncpy(previous_token, this->rivet_account.token,
+            sizeof previous_token - 1);
+    previous_token[sizeof previous_token - 1] = 0;
+
     memset(this->inventory, 0, sizeof this->inventory);
     memset(this->craft_fails, 0, sizeof this->craft_fails);
     memset(this->mob_gallery, 0, sizeof this->mob_gallery);
@@ -277,6 +341,24 @@ int rr_server_client_read_from_api(struct rr_server_client *this,
     rr_binary_encoder_read_nt_string(encoder, this->rivet_account.token);
     rr_binary_encoder_read_nt_string(encoder, this->rivet_account.name);
     rr_binary_encoder_read_nt_string(encoder, this->rivet_account.id);
+    if (this->rivet_account.token[0] == 0)
+    {
+        memset(this->rivet_account.uuid, 0,
+               sizeof this->rivet_account.uuid);
+        memset(this->rivet_account.token, 0,
+               sizeof this->rivet_account.token);
+        strcpy(this->rivet_account.name, "Guest");
+    }
+    if (strcmp(previous_uuid, this->rivet_account.uuid) != 0 ||
+        strcmp(previous_token, this->rivet_account.token) != 0)
+    {
+        this->beta_dev_enabled = 0;
+        this->beta_snapshot_valid = 0;
+        memset(&this->dev_cheats, 0, sizeof this->dev_cheats);
+        this->dev_cheats.speed_percent = 1;
+        this->dev_cheats.fov_percent = 1;
+    }
+    rr_server_client_refresh_account_authorization(this);
     if (this->dev)
     {
         this->checkpoint = 0;

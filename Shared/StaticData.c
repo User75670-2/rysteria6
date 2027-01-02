@@ -1144,7 +1144,9 @@ struct rr_maze_declaration RR_MAZES[rr_biome_id_max] = {
         {17, 34, 4, 2, 18, 34, 120}
     }},
     {MAZE_ENTRY(BURROW, 512), 0},
-    {MAZE_ENTRY(OCEAN, 1024), 0},
+    {MAZE_ENTRY(OCEAN, 1024), 1, {
+        {24, 31, 5, 2, 26, 32, 1}
+    }},
 };
 
 uint8_t RR_GLOBAL_BIOME = rr_biome_id_hell_creek;

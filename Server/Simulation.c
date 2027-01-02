@@ -254,7 +254,7 @@ static const struct zone hell_creek_zone_positions[] = {
     {5, 12, 4,  3, dako_quetz_zone},
     {1, 11, 3, 5, dako_quetz_zone},
     {13, 9, 3, 4, meteor_pter_anky},
-    {38, 21,  2,  4, pter_edmo_zone},
+    {38, 21,  2,  3, pter_edmo_zone},
     {26, 19, 2, 3, trice_quetz_fern},
     {0,  0, 4, 3, edmo_pecti_orni_zone},
     {25, 5, 2, 3, trex_trice_zone},

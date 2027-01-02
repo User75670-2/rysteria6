@@ -274,6 +274,7 @@ struct rr_game
     uint8_t is_dev : 1;
     uint8_t is_developer_account : 1;
     uint8_t is_beta_tester : 1;
+    uint8_t account_authorization_received : 1;
     uint8_t text_input_focused : 1;
     uint8_t beta_dev_enabled;
     uint8_t beta_biome_mask;

@@ -1,7 +1,0 @@
-{
-	"InstallScripts" : 
-	[
-		"/home/user/rysteria6/Server/build-wsl/cmake_install.cmake"
-	],
-	"Parallel" : false
-}
